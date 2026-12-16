@@ -116,6 +116,10 @@ const NET_MS: u32 = 1000;
 const TIMER_NET_LIVE: usize = 16;
 /// On the "^" flyout: looks whether an icon's menu is still open.
 const TIMER_TRAY_MENU: usize = 17;
+/// The docks come above other topmost windows once the windows have settled.
+const TIMER_RAISE: usize = 18;
+/// Longer than Windows takes to bring every window back after Win+D.
+const RAISE_MS: u32 = 700;
 const LANG_MS: u32 = 300;
 const DEAD_MS: u32 = 1000;
 /// How many looks: a big app can take a few seconds to end.
@@ -938,7 +942,7 @@ impl Host {
         let front = winwatch::foreground();
         if front != self.front {
             self.front = front;
-            self.bars.iter().for_each(Bar::raise_strip);
+            self.raise_later();
             self.recheck_tray_settings();
             // Each app can keep its own language.
             self.refresh_lang();
@@ -1168,6 +1172,15 @@ impl Host {
         });
     }
 
+    /// The docks come in front a moment from now; asked again, later still.
+    fn raise_later(&self) {
+        if let Some(b) = self.bars.first() {
+            unsafe {
+                SetTimer(Some(b.hwnd), TIMER_RAISE, RAISE_MS, None);
+            }
+        }
+    }
+
     /// Some apps (Discord, when opened from the tray) show a window first and
     /// ask for its button a moment later, which nobody is told about.
     fn look_again(&self) {
@@ -1249,6 +1262,12 @@ impl Host {
                 self.end_press();
             }
             WM_TIMER if wp.0 == TIMER_LOOK => self.on_look_timer(hwnd),
+            WM_TIMER if wp.0 == TIMER_RAISE => {
+                unsafe {
+                    let _ = KillTimer(Some(hwnd), TIMER_RAISE);
+                }
+                self.bars.iter_mut().for_each(Bar::raise);
+            }
             WM_TIMER if wp.0 == TIMER_EXPLORER => self.on_explorer_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_DEAD => self.on_dead_timer(hwnd),
             // The clock looks for layouts added or removed each minute.
@@ -1541,7 +1560,7 @@ mod tests {
 
     #[test]
     fn the_dock_timers_never_share_an_id() {
-        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE];
+        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_TRAY_MENU, TIMER_RAISE];
         let mut seen = std::collections::HashSet::new();
         assert!(ids.iter().all(|i| seen.insert(*i)), "{ids:?}");
         // Win+Space changes it without a reliable word from Windows (#37),
