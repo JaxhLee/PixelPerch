@@ -13,6 +13,7 @@
 
 pub mod appbar;
 mod net;
+mod ontop;
 pub mod badges;
 mod panel_screen;
 pub mod bar;
@@ -302,6 +303,8 @@ struct Host {
     /// The window in front when last looked at.
     front: Option<isize>,
     panel_screen: panel_screen::Placement,
+    /// Windows that Show desktop leaves on top by mistake.
+    ontop: ontop::OnTop,
     /// The app a language picked on the dock goes to.
     lang_target: isize,
     /// The bar (raw HWND) the shell hook reports to.
@@ -578,6 +581,7 @@ impl Host {
             tasks: TaskList::new(),
             front: None,
             panel_screen: panel_screen::Placement::default(),
+            ontop: ontop::OnTop::default(),
             lang_target: 0,
             watching: None,
             icons: icons::IconCache::default(),
@@ -930,8 +934,9 @@ impl Host {
         if self.mode == Mode::Real {
             explorer::rehide();
         }
-        if let Some(t) = &self.tray {
-            t.ensure_first();
+        self.keep_ordinary();
+        if self.tray.as_ref().is_some_and(|t| t.ensure_first()) {
+            self.bars.iter_mut().for_each(Bar::raise_again);
         }
         self.check_explorer();
         if self.mode == Mode::Real {
@@ -949,6 +954,23 @@ impl Host {
         }
     }
 
+    /// A window that Show desktop brought back on top of all others by
+    /// mistake becomes an ordinary one again (see `ontop`).
+    fn keep_ordinary(&mut self) {
+        // Between two windows there is none in front for a moment.
+        let Some(front) = winwatch::foreground() else { return };
+        let desktop = monitors::is_desktop(&winwatch::class_of(HWND(front as *mut _)));
+        let windows: Vec<ontop::Now> =
+            self.tasks.handles().map(|h| ontop::Now { hwnd: h, topmost: ontop::is_topmost(h), minimised: winwatch::is_minimised(h) }).collect();
+        let marked = self.ontop.look(unsafe { windows::Win32::System::SystemInformation::GetTickCount64() }, desktop, &windows);
+        if marked.is_empty() {
+            return;
+        }
+        log::debug(&format!("taskbar: {} window(s) left on top by Show desktop", marked.len()));
+        // The frontmost first.
+        let marked: Vec<isize> = winwatch::task_handles().into_iter().filter(|h| marked.contains(h)).collect();
+        ontop::clear(&marked, Some(front));
+    }
     fn on_displays_changed(&mut self) {
         self.panel_screen = panel_screen::Placement::default();
         let all = monitors::enumerate();
@@ -1266,6 +1288,7 @@ impl Host {
                 unsafe {
                     let _ = KillTimer(Some(hwnd), TIMER_RAISE);
                 }
+                self.keep_ordinary();
                 self.bars.iter_mut().for_each(Bar::raise);
             }
             WM_TIMER if wp.0 == TIMER_EXPLORER => self.on_explorer_timer(hwnd),

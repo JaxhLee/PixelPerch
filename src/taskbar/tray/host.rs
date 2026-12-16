@@ -192,10 +192,11 @@ impl TrayHost {
         }
     }
 
-    /// Puts ours back in front if Windows' taskbar came above it.
-    pub fn ensure_first(&self) {
+    /// Puts ours back in front if Windows' taskbar came above it; whether it
+    /// had to.
+    pub fn ensure_first(&self) -> bool {
         link_band(self.hwnd());
-        come_first(self.hwnd());
+        come_first(self.hwnd())
     }
 
     /// Drops the icons of a window that is gone; whether there were any.
@@ -227,11 +228,13 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn come_first(hwnd: HWND) {
+fn come_first(hwnd: HWND) -> bool {
     let first = unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) }.ok();
-    if first != Some(hwnd) {
+    let behind = first != Some(hwnd);
+    if behind {
         bring_to_front(hwnd);
     }
+    behind
 }
 
 fn bring_to_front(hwnd: HWND) {

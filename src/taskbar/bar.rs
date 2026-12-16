@@ -664,6 +664,13 @@ impl Bar {
         }
     }
 
+    /// Back above our tray window, which has just come in front: while the
+    /// desktop shows, Windows remembers the order the windows had (#194).
+    pub fn raise_again(&mut self) {
+        self.moved = true;
+        self.raise();
+    }
+
     /// Where the dock is when out and the pointer elsewhere (physical px);
     /// `None` until drawn.
     pub fn dock(&self) -> Option<RectI> {
