@@ -328,6 +328,8 @@ const GLYPH_SWITCH: char = '\u{E8AB}';
 /// The brightness card's screen chip.
 const SCREEN_CHIP_W: f32 = 96.0;
 const SCREEN_CHIP_H: f32 = 22.0;
+/// Room for "100%" after the brightness slider.
+const PERCENT_W: f32 = 42.0;
 const GLYPH_SPEAKERS: char = '\u{E7F5}';
 const GLYPH_CHEVRON: char = '\u{E76C}';
 const GLYPH_BACK: char = '\u{E72B}';
@@ -623,12 +625,17 @@ impl ControlsPanel {
             }
             None => heading(p, r, ico, tr("Brightness"), has.then(|| percent(level)).as_deref()),
         }
-        let bar = RectF { x: r.x + 14.0, y: ico.y + ico.h + ROW_GAP, w: r.w - 28.0, h: BAR_H };
+        let row = RectF { x: r.x + 14.0, y: ico.y + ico.h + ROW_GAP, w: r.w - 28.0, h: BAR_H };
+        let bar = brightness_bar(row, st.screens > 1 && st.screen.is_some());
         if has {
             draw_slider(p, bar, level, true, Slider::Brightness, true, hits);
+            if bar.w < row.w {
+                let t = TextStyle { size: 12.0, color: theme.subtext, align: Align::Right, mono: true, ..TextStyle::default() };
+                p.text(&percent(level), RectF { y: row.y - 6.0, h: row.h + 12.0, ..row }, &t);
+            }
         } else {
             let t = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
-            p.text(tr("Not adjustable on this screen"), bar, &t);
+            p.text(tr("Not adjustable on this screen"), row, &t);
         }
     }
 
@@ -988,6 +995,12 @@ fn button_w(p: &Painter, label: &str, r: RectF) -> f32 {
 /// heading, level with the icon.
 fn screen_chip(card: RectF, icon: RectF) -> RectF {
     RectF { x: card.x + card.w - CARD_PAD - SCREEN_CHIP_W, y: icon.y + (icon.h - SCREEN_CHIP_H) / 2.0, w: SCREEN_CHIP_W, h: SCREEN_CHIP_H }
+}
+
+/// The brightness slider in its `row`: shorter when the percentage stands at
+/// its end, as the screen's chip has its place in the heading (#191).
+fn brightness_bar(row: RectF, chip: bool) -> RectF {
+    RectF { w: if chip { row.w - PERCENT_W } else { row.w }, ..row }
 }
 
 /// "Built-in screen", "Screen 1", "Screen 2"...
@@ -1546,6 +1559,14 @@ mod tests {
         assert_eq!(b.y + b.h, left.y + left.h);
         // The slider's knob stands out of its bar: it keeps clear of the edge.
         assert!(b.h - BRIGHTNESS_BODY_H >= 2.0 * CARD_PAD, "{}", b.h);
+    }
+
+    #[test]
+    fn the_brightness_percentage_has_room_beside_the_slider_with_several_screens() {
+        let row = RectF { x: 14.0, y: 50.0, w: 192.0, h: BAR_H };
+        assert_eq!(brightness_bar(row, false), row);
+        let bar = brightness_bar(row, true);
+        assert_eq!((bar.x, bar.w), (row.x, row.w - PERCENT_W));
     }
 
     #[test]
