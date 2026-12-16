@@ -23,7 +23,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, w};
 
-use super::parse::{NIF_ICON, NIM_ADD, TrayId, TrayMsg, parse_icon_query, parse_tray};
+use super::parse::{NIF_ICON, NIM_ADD, NIM_MODIFY, TrayId, TrayMsg, parse_icon_query, parse_tray};
 use super::store::{TrayIcon, TrayStore};
 use super::{held, settings};
 use super::wide_handle;
@@ -434,15 +434,28 @@ fn on_copydata(wp: WPARAM, lp: LPARAM) -> LRESULT {
 /// Windows' taskbar keeps the same icons.
 fn on_icon(m: &TrayMsg, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let icon = if m.flags & NIF_ICON != 0 && m.icon != 0 { copy_icon(m.icon) } else { None };
+    let m = &with_usable_picture(m, icon.is_some());
     let exe = if m.op == NIM_ADD { exe_of(m.hwnd) } else { String::new() };
-    let Some((accepted, changed)) = SHARED.with_borrow(|s| s.as_ref().map(|s| lock(&s.store).apply(m, icon, &exe))) else {
+    let Some((mut accepted, mut changed)) = SHARED.with_borrow(|s| s.as_ref().map(|s| lock(&s.store).apply(m, icon.clone(), &exe))) else {
         return forward(WM_COPYDATA, wp, lp);
     };
-    forward(WM_COPYDATA, wp, lp);
+    let answer = forward(WM_COPYDATA, wp, lp);
+    if !accepted && m.op == NIM_MODIFY && answer.0 != 0 {
+        let exe = exe_of(m.hwnd);
+        let taken = SHARED.with_borrow(|s| s.as_ref().is_some_and(|s| lock(&s.store).take_missed(m, icon, &exe)));
+        (accepted, changed) = (true, taken);
+    }
     if changed {
         SHARED.with_borrow(|s| s.iter().for_each(|s| s.tx.send(AppEvent::TrayChanged)));
     }
     LRESULT(accepted as isize)
+}
+
+/// `m` without its new picture when that couldn't be copied: the icon then
+/// keeps the one it has, rather than going blank.
+fn with_usable_picture(m: &TrayMsg, copied: bool) -> TrayMsg {
+    let failed = m.flags & NIF_ICON != 0 && m.icon != 0 && !copied;
+    TrayMsg { flags: if failed { m.flags & !NIF_ICON } else { m.flags }, ..m.clone() }
 }
 
 fn copy_icon(v: u32) -> Option<Arc<OwnedIcon>> {
@@ -492,6 +505,16 @@ pub fn rect_answer(what: u32, rect: Option<RectI>) -> isize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_that_cannot_be_copied_leaves_the_old_one() {
+        let m = TrayMsg { flags: NIF_ICON | 4, icon: 9, ..TrayMsg::default() };
+        assert_eq!(with_usable_picture(&m, true), m);
+        assert_eq!(with_usable_picture(&m, false).flags, 4);
+        // An app may take its picture away on purpose.
+        let none = TrayMsg { icon: 0, ..m };
+        assert_eq!(with_usable_picture(&none, false), none);
+    }
 
     #[test]
     fn an_icon_rect_is_answered_as_corner_then_size() {
