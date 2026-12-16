@@ -987,7 +987,10 @@ impl Host {
     /// it (#38). Both are saved to the config.
     fn load_pins(&mut self) {
         use crate::settings::edit::{save_key, toml_array};
+        let started = std::time::Instant::now();
         let windows = pins::import_windows_pins();
+        let known = pins::Known::new(pins::keys_for);
+        let same = |a: &str, b: &str| known.same_app(a, b);
         let entries = match &self.cfg.pinned {
             None => windows.clone(),
             Some(list) => {
@@ -995,10 +998,10 @@ impl Host {
                 // Only against what Windows really had, and not on an empty
                 // read: that may be a failed one.
                 let kept = match &self.cfg.windows_pins {
-                    Some(before) if !windows.is_empty() => pins::drop_unpinned(list, &windows, before, pins::same_app),
+                    Some(before) if !windows.is_empty() => pins::drop_unpinned(list, &windows, before, same),
                     _ => list.clone(),
                 };
-                pins::merge_new_pins(&kept, &windows, seen, pins::same_app)
+                pins::merge_new_pins(&kept, &windows, seen, same)
             }
         };
         log::debug(&format!(
@@ -1022,7 +1025,8 @@ impl Host {
             }
             self.cfg.windows_pins = Some(windows);
         }
-        self.tasks.set_pins(entries.iter().map(|e| pins::keys_for(e)).collect());
+        self.tasks.set_pins(entries.iter().map(|e| known.keys(e)).collect());
+        log::debug(&format!("taskbar: pins took {} ms", started.elapsed().as_millis()));
     }
 
     /// Window events go to the first bar; moves them when it changes.

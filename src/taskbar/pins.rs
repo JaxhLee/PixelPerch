@@ -1,6 +1,8 @@
 //! Pinned apps: imported once from Windows' own taskbar, then kept in the
 //! config as paths or `shell:AppsFolder\<app id>` entries.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::sync::Once;
 use std::sync::atomic::{AtomicIsize, Ordering};
 
@@ -209,7 +211,8 @@ pub fn unpin_from_windows(entry: &str) -> bool {
     let Some(blob) = read_favorites() else { return false };
     let lists = parse_favorites(&blob);
     let entries: Vec<Option<String>> = lists.iter().map(|l| item_entry(l)).collect();
-    let Some(k) = windows_pin_of(&entries, entry, same_app) else { return false };
+    let known = Known::new(keys_for);
+    let Some(k) = windows_pin_of(&entries, entry, |a, b| known.same_app(a, b)) else { return false };
     invoke_verb(lists[k], w!("taskbarunpin"))
 }
 
@@ -229,12 +232,35 @@ fn invoke_verb(list: &[u8], verb: windows::core::PCWSTR) -> bool {
     unsafe { ShellExecuteExW(&mut info) }.is_ok()
 }
 
-/// Whether two pin entries open the same app, however they're written.
-pub fn same_app(a: &str, b: &str) -> bool {
-    if a.eq_ignore_ascii_case(b) {
-        return true;
+/// Pin entries' keys, each read once: reading a shortcut can take long (a
+/// slow disk, a program that is gone), and comparing two lists asks for the
+/// same ones over and over (#183).
+pub struct Known<F: Fn(&str) -> PinKeys> {
+    read: F,
+    keys: RefCell<HashMap<String, PinKeys>>,
+}
+
+impl<F: Fn(&str) -> PinKeys> Known<F> {
+    pub fn new(read: F) -> Known<F> {
+        Known { read, keys: RefCell::new(HashMap::new()) }
     }
-    let (x, y) = (keys_for(a), keys_for(b));
+
+    pub fn keys(&self, entry: &str) -> PinKeys {
+        if let Some(k) = self.keys.borrow().get(entry) {
+            return k.clone();
+        }
+        let k = (self.read)(entry);
+        self.keys.borrow_mut().insert(entry.to_string(), k.clone());
+        k
+    }
+
+    /// Whether two pin entries open the same app, however they're written.
+    pub fn same_app(&self, a: &str, b: &str) -> bool {
+        a.eq_ignore_ascii_case(b) || same_keys(&self.keys(a), &self.keys(b))
+    }
+}
+
+fn same_keys(x: &PinKeys, y: &PinKeys) -> bool {
     let eq = |p: &Option<String>, q: &Option<String>| matches!((p, q), (Some(p), Some(q)) if !p.is_empty() && p.eq_ignore_ascii_case(q));
     eq(&x.aumid, &y.aumid) || eq(&x.exe, &y.exe)
 }
@@ -545,6 +571,13 @@ mod tests {
             blob.last() == Some(&0xFF),
             list.len()
         );
+        let time = |same: &dyn Fn(&str, &str) -> bool| {
+            let at = std::time::Instant::now();
+            let n = merge_new_pins(&drop_unpinned(&list, &list, &list, same), &list, &[], same).len();
+            (n, at.elapsed().as_millis())
+        };
+        let known = Known::new(keys_for);
+        println!("comparing: {:?} (pins, ms) reading each time, {:?} once", time(&|a, b| same_keys(&keys_for(a), &keys_for(b))), time(&|a, b| known.same_app(a, b)));
         // An uninstalled app's pin can linger in Windows' list; it's skipped.
         assert!(list.len() <= lists);
         let opens = list.iter().filter(|e| super::super::icons::opens(e)).count();
@@ -609,6 +642,21 @@ mod tests {
         let same = |a: &str, b: &str| a.trim_start_matches("x:").eq_ignore_ascii_case(b.trim_start_matches("x:"));
         let merged = merge_new_pins(&list(&["x:C"]), &list(&["c", "d"]), &list(&[]), same);
         assert_eq!(merged, list(&["x:C", "d"]));
+    }
+
+    #[test]
+    fn comparing_the_pins_reads_each_shortcut_once() {
+        let reads = std::cell::Cell::new(0);
+        let known = Known::new(|e: &str| {
+            reads.set(reads.get() + 1);
+            PinKeys { aumid: None, exe: Some(e.trim_start_matches("x:").to_string()) }
+        });
+        let all: Vec<String> = (0..20).map(|i| format!("{i}.exe")).collect();
+        let dock: Vec<String> = all.iter().map(|e| format!("x:{e}")).collect();
+        let same = |a: &str, b: &str| known.same_app(a, b);
+        assert_eq!(drop_unpinned(&dock, &all, &all, same), dock);
+        assert_eq!(merge_new_pins(&dock, &all, &[], same), dock);
+        assert_eq!(reads.get(), 40, "20 pins written two ways");
     }
 
     #[test]

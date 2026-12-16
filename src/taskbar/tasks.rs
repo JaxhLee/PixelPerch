@@ -192,6 +192,12 @@ impl TaskList {
         self.rebuild();
     }
 
+    /// Puts the pin in slot `from` in slot `to`, the others making way.
+    pub fn move_pin(&mut self, from: usize, to: usize) {
+        self.pins = super::drag::moved(&self.pins, from, to);
+        self.rebuild();
+    }
+
     /// Adds or updates a window; whether anything changed.
     pub fn upsert(&mut self, w: TaskWindow) -> bool {
         match self.windows.iter().position(|x| x.hwnd == w.hwnd) {
@@ -623,6 +629,16 @@ mod tests {
         t.upsert(w(3, "c:\\z.exe", None));
         let keys: Vec<_> = t.groups().iter().map(|g| (g.pin, g.windows.clone())).collect();
         assert_eq!(keys, vec![(Some(0), vec![]), (Some(1), vec![2]), (None, vec![1, 3])]);
+    }
+
+    #[test]
+    fn a_pin_dragged_along_takes_its_windows_with_it() {
+        let mut t = TaskList::new();
+        t.set_pins(vec![pin_exe(r"C:\a.exe"), pin_exe(r"C:\b.exe"), pin_exe(r"C:\c.exe")]);
+        t.upsert(w(1, r"c:\a.exe", None));
+        t.move_pin(0, 2);
+        let order: Vec<_> = t.groups().iter().map(|g| (g.pin, g.windows.clone())).collect();
+        assert_eq!(order, vec![(Some(0), vec![]), (Some(1), vec![]), (Some(2), vec![1])]);
     }
 
     #[test]
