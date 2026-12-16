@@ -94,6 +94,10 @@ const TIMER_ACCENT: usize = 15;
 /// The graphics device is gone: starts again once there is one (#189).
 const TIMER_GPU: usize = 17;
 const GPU_CHECK_MS: u32 = 2000;
+/// The island has been closed for a while: spare memory goes back.
+const TIMER_REST: usize = 16;
+/// How long after it closes (and after the start).
+const REST_MS: u32 = 15_000;
 const ACCENT_WAIT_MS: u32 = 300;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
 const BAR_WAKE_MS: u64 = 500;
@@ -613,6 +617,7 @@ impl App {
         }
         self.update_volume_keys();
         self.update_daily();
+        self.rest_later();
         update::sync(self.cfg.current.general.updates, &self.tx);
         self.update_hotkeys();
         if !self.cfg.current.preview.enabled {
@@ -1318,6 +1323,13 @@ impl App {
         if let Err(e) = self.place(self.rest_size(), true) {
             log::debug(&format!("collapse failed: {e}"));
         }
+        self.rest_later();
+    }
+
+    fn rest_later(&self) {
+        unsafe {
+            SetTimer(Some(self.hwnd()), TIMER_REST, REST_MS, None);
+        }
     }
 
     /// Runs `f` on the active panel with a context.
@@ -1639,6 +1651,10 @@ impl App {
     }
 
     fn apply_autostart(&self) {
+        // A test's app is never the one Windows starts.
+        if cfg!(test) {
+            return;
+        }
         if let Err(e) = crate::autostart::apply(self.cfg.current.general.start_with_windows) {
             log::debug(&format!("start with windows failed: {e}"));
         }
@@ -2164,6 +2180,16 @@ impl App {
             WM_TIMER if wparam.0 == TIMER_IDLE => {
                 // The next minute (redrawing sets the timer again).
                 self.redraw();
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_REST => {
+                // Open again: it rests once it is closed.
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_REST);
+                }
+                if self.size != SizeClass::Expanded {
+                    self.dev.rest();
+                }
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_RECHECK => {
@@ -2697,6 +2723,106 @@ fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The whole app for real, opened, its tabs turned quickly, and closed:
+    /// what each step does to the memory. Nothing of the installed app's is
+    /// touched: the dock, the keys and the popups are off, and the data goes
+    /// beside the test. Run:
+    /// cargo test --release live_memory_of_the_tabs -- --ignored --nocapture
+    #[test]
+    #[ignore = "opens an island for a minute"]
+    fn live_memory_of_the_tabs() {
+        use crate::render::device::tests::memory;
+        use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, SendMessageW};
+        let wait = |ms: u64| {
+            let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+            while std::time::Instant::now() < end {
+                let mut m = MSG::default();
+                while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() {
+                    unsafe { DispatchMessageW(&m) };
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        };
+        let mut cfg = Config::default();
+        cfg.taskbar.enabled = false;
+        cfg.preview.enabled = false;
+        cfg.general.updates = false;
+        cfg.general.show_tray_icon = false;
+        cfg.popups = crate::config::PopupsCfg {
+            volume: false, mic: false, caps_lock: false, brightness: false, bluetooth: false, bluetooth_gone: false, notifications: false, wifi: false, duration_ms: 1500,
+        };
+        println!("at first: {}", memory());
+        let _queue = crate::ui_thread().unwrap();
+        let hwnd = overlay::create().unwrap();
+        let (tx, rx) = EventSender::new(hwnd);
+        overlay::attach(hwnd, Box::new(App::new(cfg, tx, rx, HANDLE::default()).unwrap()));
+        let app = || unsafe { &mut *(windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(hwnd, windows::Win32::UI::WindowsAndMessaging::GWLP_USERDATA) as *mut App) };
+        wait(3000);
+        println!("started: {}", memory());
+        let keep = || app().held_until = Some(u64::MAX);
+        app().expand();
+        keep();
+        wait(1500);
+        println!("opened: {}", memory());
+        let n = app().panels.len();
+        for i in 0..n {
+            let id = app().panels[i].id();
+            if app().size != SizeClass::Expanded {
+                app().expand();
+            }
+            app().select_tab(id);
+            wait(1500);
+            println!("{id:?}: {}", memory());
+        }
+        let flush = || unsafe {
+            let c = app().dev.d3d.GetImmediateContext().unwrap();
+            c.ClearState();
+            c.Flush();
+            app().dev.rest();
+        };
+        let open = || {
+            if app().size != SizeClass::Expanded {
+                app().expand();
+            }
+        };
+        flush();
+        println!("flushed: {}", memory());
+        for id in [PanelId::Notes, PanelId::Music, PanelId::Search, PanelId::Ai, PanelId::Calendar, PanelId::Widgets, PanelId::Wallpapers, PanelId::Tools, PanelId::Shelf, PanelId::TaskMgr, PanelId::ScreenTime, PanelId::Clipboard, PanelId::Notifications, PanelId::Controls] {
+            for _ in 0..40 {
+                open();
+                app().select_tab(PanelId::Todo);
+                wait(50);
+                open();
+                app().select_tab(id);
+                wait(50);
+            }
+            wait(500);
+            flush();
+            println!("to {id:?} and back 40 times: {}", memory());
+        }
+        let turn = |by: i16| unsafe { SendMessageW(hwnd, WM_MOUSEHWHEEL, Some(WPARAM((by as u16 as usize) << 16)), Some(LPARAM(0))) };
+        for round in 1..=4 {
+            for k in 0..60 {
+                // The pointer isn't there, so it closes now and then.
+                if app().size != SizeClass::Expanded {
+                    app().expand();
+                }
+                turn(if (k / (n - 1)) % 2 == 0 { -120 } else { 120 });
+                wait(60);
+            }
+            println!("turned {} times: {} (open {})", round * 60, memory(), app().size == SizeClass::Expanded);
+            flush();
+            println!("   flushed: {}", memory());
+        }
+        app().held_until = None;
+        app().collapse();
+        wait(1000);
+        println!("closed: {}", memory());
+        wait(17_000);
+        println!("rested: {}", memory());
+        unsafe { windows::Win32::UI::WindowsAndMessaging::DestroyWindow(hwnd).unwrap() };
+    }
 
     #[test]
     fn a_fullscreen_hidden_island_still_follows_the_cursor() {

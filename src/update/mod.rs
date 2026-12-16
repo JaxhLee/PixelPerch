@@ -30,7 +30,7 @@ const FEED: &str = match option_env!("PIXELPERCH_FEED") {
     None => "https://github.com/JaxhLee/PixelPerch/releases/latest/download/",
 };
 const SETUP: &str = "PixelPerch-Setup.exe";
-const EVERY: Duration = Duration::from_secs(10 * 60);
+const EVERY: Duration = Duration::from_secs(60 * 60);
 /// After signing in, the network takes a moment.
 const FIRST: Duration = Duration::from_secs(20);
 

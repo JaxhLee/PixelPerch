@@ -187,13 +187,20 @@ fn run(tx: &EventSender, woken: &Receiver<()>) {
             tx.send(AppEvent::CalendarsChanged);
         }
         if NOTES.load(Ordering::Relaxed) {
-            let events: Vec<Event> = state().events.iter().map(|(_, e)| e.clone()).collect();
+            let today = remind::now();
+            let events: Vec<Event> = state().events.iter().filter(|(_, e)| e.start >= today && e.start - today <= NOTE_BEFORE).map(|(_, e)| e.clone()).collect();
             for e in due(&events, remind::now(), &noted) {
                 noted.insert((e.start, e.title.clone()));
                 tx.send(AppEvent::EventSoon { what: e.title.chars().take(200).collect(), at: e.start });
             }
         }
-        match woken.recv_timeout(LOOK) {
+        // Without a calendar there is nothing to look for until one is added.
+        let next = if state().feeds.is_empty() {
+            woken.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected)
+        } else {
+            woken.recv_timeout(LOOK)
+        };
+        match next {
             Ok(()) => fetched = None,
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => return,

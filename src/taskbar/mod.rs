@@ -277,6 +277,8 @@ struct Host {
     sound: Option<Sound>,
     /// The keyboard language as last drawn; `None` with only one.
     lang: Option<lang::LangLabel>,
+    /// The layout `lang` is for, so looking again is only a question.
+    lang_of: isize,
     /// (percent, charging) as last drawn; `None` without a battery.
     battery: Option<(u8, bool)>,
     /// Windows' quick settings had focus as the battery was pressed.
@@ -561,6 +563,7 @@ impl Host {
             mic: mic_muted(),
             sound: speaker(),
             lang: shown_lang(cfg.taskbar.language),
+            lang_of: lang::current_hkl(),
             battery: crate::controls::system::battery(),
             quick_was_open: false,
             search_was_open: false,
@@ -899,6 +902,7 @@ impl Host {
 
     /// The keyboard language may have changed: draw it again if so.
     fn refresh_lang(&mut self) {
+        self.lang_of = lang::current_hkl();
         let now = shown_lang(self.cfg.language);
         if now != self.lang {
             self.lang = now;
@@ -1247,7 +1251,12 @@ impl Host {
             WM_TIMER if wp.0 == TIMER_LOOK => self.on_look_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_EXPLORER => self.on_explorer_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_DEAD => self.on_dead_timer(hwnd),
-            WM_TIMER if wp.0 == TIMER_LANG_WATCH => self.refresh_lang(),
+            // The clock looks for layouts added or removed each minute.
+            WM_TIMER if wp.0 == TIMER_LANG_WATCH => {
+                if lang::current_hkl() != self.lang_of {
+                    self.refresh_lang();
+                }
+            }
             WM_TIMER if wp.0 == TIMER_LANG => {
                 unsafe {
                     let _ = KillTimer(Some(hwnd), TIMER_LANG);

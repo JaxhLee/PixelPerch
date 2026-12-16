@@ -2,17 +2,20 @@
 //! stopped when it closes, so it costs nothing the rest of the time.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
 use super::calc::{AppRow, ProcId, display_fallback, find_rows, group, top_n};
-use super::sys::{self, Names, Nvml, Pdh, ProcReader};
+use super::sys::{self, Names, Pdh, ProcReader};
 use crate::config::SortBy;
 use crate::events::{AppEvent, EventSender};
 
 const SAMPLE_MS: u64 = 1000;
 /// The first sample comes sooner so the panel fills almost at once.
 const FIRST_SAMPLE_MS: u64 = 300;
+/// The tab stays open this long before anything is read, so turning past it
+/// costs nothing.
+const SETTLE: Duration = Duration::from_millis(150);
 
 #[derive(Clone, Debug, Default)]
 pub struct SystemSample {
@@ -44,7 +47,8 @@ impl Sampler {
     pub fn start(tx: EventSender, rows: usize, sort: SortBy) -> Sampler {
         let (cmd, rx) = channel();
         let spawned = std::thread::Builder::new().name("taskmgr-sampler".into()).spawn(move || {
-            let mut st = State::new(rows, sort);
+            let Some((sort, query)) = settled(&rx, SETTLE, sort) else { return };
+            let mut st = State { query, ..State::new(rows, sort) };
             st.prime();
             let mut wait = FIRST_SAMPLE_MS;
             loop {
@@ -86,6 +90,21 @@ impl Sampler {
     }
 }
 
+/// Waits until the tab has been open for `time`: what is asked for by then
+/// (how to sort, what was typed), or None when it closed again.
+fn settled(rx: &Receiver<Cmd>, time: Duration, mut sort: SortBy) -> Option<(SortBy, String)> {
+    let until = Instant::now() + time;
+    let mut query = String::new();
+    loop {
+        match rx.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            Ok(Cmd::Sort(s)) => sort = s,
+            Ok(Cmd::Find(q)) => query = q,
+            Ok(Cmd::Stop) | Err(RecvTimeoutError::Disconnected) => return None,
+            Err(RecvTimeoutError::Timeout) => return Some((sort, query)),
+        }
+    }
+}
+
 struct State {
     rows: usize,
     sort: SortBy,
@@ -94,9 +113,7 @@ struct State {
     procs: ProcReader,
     names: Names,
     pdh: Option<Pdh>,
-    nvidia: Option<u32>,
-    nvml: Option<Nvml>,
-    nvml_failed: bool,
+    nvidia: Option<windows::Win32::Foundation::LUID>,
     prev_cpu: HashMap<ProcId, u64>,
     prev_sys: Option<(u64, u64)>,
     prev_net: u64,
@@ -116,8 +133,6 @@ impl State {
             names: Names::default(),
             pdh: Pdh::open(),
             nvidia: sys::nvidia_luid(),
-            nvml: None,
-            nvml_failed: false,
             prev_cpu: HashMap::new(),
             prev_sys: None,
             prev_net: 0,
@@ -191,14 +206,35 @@ impl State {
         let inst = pdh.gpu_instances();
         let disk = pdh.disk_bps();
         let gpu = super::calc::gpu_percent(&inst);
-        // Only ask NVML while the NVIDIA GPU is already awake: querying a
+        // Only ask for the temperature while the NVIDIA GPU is already awake: querying a
         // sleeping laptop dGPU would wake it and cost battery.
-        let awake = self.nvidia.is_some_and(|luid| super::calc::luid_busy(&inst, luid));
-        if awake && self.nvml.is_none() && !self.nvml_failed {
-            self.nvml = Nvml::load();
-            self.nvml_failed = self.nvml.is_none();
-        }
-        let temp = if awake { self.nvml.as_ref().and_then(Nvml::temperature) } else { None };
+        let awake = self.nvidia.filter(|luid| super::calc::luid_busy(&inst, luid.LowPart));
+        let temp = awake.and_then(sys::gpu_temperature);
         (gpu, temp, disk)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tab_only_turned_past_reads_nothing() {
+        let (tx, rx) = channel();
+        tx.send(Cmd::Stop).unwrap();
+        assert!(settled(&rx, Duration::from_secs(5), SortBy::Cpu).is_none());
+        // Gone without a word is the same.
+        let (tx, rx) = channel();
+        drop(tx);
+        assert!(settled(&rx, Duration::from_secs(5), SortBy::Cpu).is_none());
+    }
+
+    #[test]
+    fn what_was_asked_for_meanwhile_is_kept() {
+        let (tx, rx) = channel();
+        tx.send(Cmd::Sort(SortBy::Memory)).unwrap();
+        tx.send(Cmd::Find("note".into())).unwrap();
+        let (sort, query) = settled(&rx, Duration::from_millis(20), SortBy::Cpu).unwrap();
+        assert!(sort == SortBy::Memory && query == "note");
     }
 }
