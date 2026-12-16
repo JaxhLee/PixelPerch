@@ -1225,9 +1225,11 @@ impl Host {
             return Some(LRESULT(0));
         }
         // A click leaves the previews to what it opens.
-        if matches!(msg, WM_LBUTTONUP | WM_MBUTTONUP | WM_RBUTTONUP) {
+        let clicked = matches!(msg, WM_LBUTTONUP | WM_MBUTTONUP | WM_RBUTTONUP);
+        if clicked {
             self.close_peek();
         }
+        let open_before = self.open_flyout();
         match msg {
             WM_TIMER if wp.0 == peekbar::TIMER_PEEK => self.on_peek_timer(i),
             WM_TIMER if wp.0 == peekbar::TIMER_AIM => self.on_aim_timer(i),
@@ -1342,7 +1344,17 @@ impl Host {
 
             _ => return None,
         }
+        // The dock never takes the focus, so a click on it doesn't close an
+        // open menu by itself (#187).
+        if clicked && left_open(open_before, self.open_flyout()) {
+            self.close_flyout();
+        }
         Some(LRESULT(0))
+    }
+
+    /// The window of the open menu or list, if any.
+    fn open_flyout(&self) -> Option<isize> {
+        self.flyout.as_ref().map(|f| f.flyout.hwnd.0 as isize)
     }
 
     fn set_hover(&mut self, i: usize, part: Option<BarHit>) {
@@ -1369,6 +1381,12 @@ fn track_leave(hwnd: HWND, flags: TRACKMOUSEEVENT_FLAGS) {
     unsafe {
         let _ = TrackMouseEvent(&mut t);
     }
+}
+
+/// Whether a menu open `before` a click is still there `after` it: the click
+/// neither closed it nor opened another in its place.
+fn left_open(before: Option<isize>, after: Option<isize>) -> bool {
+    before.is_some() && before == after
 }
 
 /// How much one notch of the wheel turns the volume, as on Windows' own icon.
@@ -1537,6 +1555,14 @@ mod tests {
         assert_eq!(right_menu(None), RightMenu::Dock, "an empty part keeps the dock's menu");
         assert_eq!(right_menu(Some(BarHit::Clock)), RightMenu::Dock);
         assert_eq!(WIN_X, [VK_LWIN.0, b'X' as u16]);
+    }
+
+    #[test]
+    fn a_click_on_the_dock_closes_only_a_menu_it_left_alone() {
+        assert!(left_open(Some(1), Some(1)), "a click beside it: closes");
+        assert!(!left_open(Some(1), Some(2)), "the click opened another menu");
+        assert!(!left_open(Some(1), None), "the click closed it already");
+        assert!(!left_open(None, Some(2)), "the click opened it");
     }
 
     #[test]
