@@ -21,29 +21,40 @@ pub struct RenderDevice {
     pub graphics: CompositionGraphicsDevice,
 }
 
+/// Whether a new graphics device can be made now (a driver that restarts
+/// takes a moment).
+pub fn works() -> bool {
+    create_d3d().is_ok()
+}
+
+fn create_d3d() -> Result<ID3D11Device> {
+    unsafe {
+        // Integrated GPU first, so the NVIDIA GPU can stay asleep.
+        let factory: IDXGIFactory6 = CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0))?;
+        let adapter: IDXGIAdapter1 = factory.EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_MINIMUM_POWER)?;
+
+        let levels = [D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0];
+        let mut d3d = None;
+        D3D11CreateDevice(
+            &adapter,
+            D3D_DRIVER_TYPE_UNKNOWN,
+            Default::default(),
+            D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+            Some(&levels),
+            D3D11_SDK_VERSION,
+            Some(&mut d3d),
+            None,
+            None,
+        )?;
+        d3d.ok_or_else(|| windows::core::Error::from_hresult(windows::Win32::Foundation::E_FAIL))
+    }
+}
+
 impl RenderDevice {
     /// Needs a DispatcherQueue on the current thread (created in `main`).
     pub fn new() -> Result<Self> {
+        let d3d = create_d3d()?;
         unsafe {
-            // Integrated GPU first, so the NVIDIA GPU can stay asleep.
-            let factory: IDXGIFactory6 = CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0))?;
-            let adapter: IDXGIAdapter1 = factory.EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_MINIMUM_POWER)?;
-
-            let levels = [D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0];
-            let mut d3d = None;
-            D3D11CreateDevice(
-                &adapter,
-                D3D_DRIVER_TYPE_UNKNOWN,
-                Default::default(),
-                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-                Some(&levels),
-                D3D11_SDK_VERSION,
-                Some(&mut d3d),
-                None,
-                None,
-            )?;
-            let d3d: ID3D11Device = d3d.ok_or_else(|| windows::core::Error::from_hresult(windows::Win32::Foundation::E_FAIL))?;
-
             let d2d_factory: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
             let dxgi_device: IDXGIDevice = d3d.cast()?;
             let d2d = d2d_factory.CreateDevice(&dxgi_device)?;

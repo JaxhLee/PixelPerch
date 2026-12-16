@@ -115,6 +115,17 @@ pub fn draw_on<F: FnOnce(&mut Painter)>(
     scale: f32,
     f: F,
 ) -> Result<()> {
+    draw_once(surface, dwrite, cache, theme, scale, f).inspect_err(|e| crate::render::lost::on_error(e.code()))
+}
+
+fn draw_once<F: FnOnce(&mut Painter)>(
+    surface: &CompositionDrawingSurface,
+    dwrite: &IDWriteFactory,
+    cache: &TextCache,
+    theme: &Theme,
+    scale: f32,
+    f: F,
+) -> Result<()> {
     unsafe {
         let interop: ICompositionDrawingSurfaceInterop = surface.cast()?;
         let mut offset = POINT::default();

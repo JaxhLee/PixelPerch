@@ -24,7 +24,7 @@ use windows::core::{HSTRING, Result, w};
 use crate::i18n::{tr, trf};
 use crate::config::{self, Config, ConfigHolder, Dodge, FollowMode};
 use crate::events::{
-    AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
+    AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_GPU_LOST, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
 };
 use crate::layout::{RectF, RectI, SizeClass, corner_radius, frame_rect, island_rect, island_size_dip};
 use crate::log;
@@ -91,6 +91,9 @@ const TIMER_KEYS: usize = 10;
 const TIMER_AREA: usize = 13;
 /// Windows has changed its colours: a look at the accent once they have settled.
 const TIMER_ACCENT: usize = 15;
+/// The graphics device is gone: starts again once there is one (#189).
+const TIMER_GPU: usize = 17;
+const GPU_CHECK_MS: u32 = 2000;
 const ACCENT_WAIT_MS: u32 = 300;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
 const BAR_WAKE_MS: u64 = 500;
@@ -132,6 +135,9 @@ const FADE_IN_DELAY_MS: i64 = 90;
 
 pub struct App {
     pub cfg: ConfigHolder,
+    started: std::time::Instant,
+    /// The graphics device is gone, and a new start waits for one.
+    gpu_lost: bool,
     config_text: String,
     tx: EventSender,
     rx: Receiver<AppEvent>,
@@ -458,7 +464,10 @@ impl App {
         crate::music::session::set_player(&cfg.music.player);
         let panels = arrange_panels(&panel_ids(&cfg), Vec::new(), &tx);
         config::watch::spawn(config::data_dir(), tx.clone());
+        crate::render::lost::tell(hwnd);
         let mut app = App {
+            started: std::time::Instant::now(),
+            gpu_lost: false,
             cfg: ConfigHolder { current: cfg },
             config_text: read_config_text(),
             tx,
@@ -1868,15 +1877,7 @@ impl App {
         match cmd {
             TrayCommand::OpenSettings => self.open_settings(),
             TrayCommand::TogglePause => self.set_paused(!self.paused),
-            TrayCommand::Restart => unsafe {
-                // Release the single-instance mutex so the new copy can start.
-                let _ = CloseHandle(self.mutex);
-                self.mutex = HANDLE::default();
-                if let Ok(exe) = std::env::current_exe() {
-                    let _ = std::process::Command::new(exe).spawn();
-                }
-                self.quit();
-            },
+            TrayCommand::Restart => self.restart(),
             TrayCommand::Quit => self.quit(),
             TrayCommand::Update => self.install_update(),
             TrayCommand::ShowWindowsTaskbar | TrayCommand::UsePixelPerchTaskbar => {
@@ -1896,6 +1897,30 @@ impl App {
                 }
             }
         }
+    }
+
+    fn restart(&mut self) {
+        // Release the single-instance mutex so the new copy can start.
+        unsafe {
+            let _ = CloseHandle(self.mutex);
+        }
+        self.mutex = HANDLE::default();
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = std::process::Command::new(exe).spawn();
+        }
+        self.quit();
+    }
+
+    /// Nothing can be drawn any more: starts again as soon as that helps.
+    fn on_gpu_timer(&mut self) {
+        if !crate::render::lost::may_restart(self.started.elapsed(), crate::render::device::works()) {
+            return;
+        }
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd()), TIMER_GPU);
+        }
+        log::debug("the graphics device is back: starting again");
+        self.restart();
     }
 
     /// The setup takes over, and starts the new version.
@@ -2109,6 +2134,20 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_ACCENT);
                 }
                 self.follow_windows_accent();
+                Some(LRESULT(0))
+            }
+            WM_APP_GPU_LOST => {
+                // Every failed drawing says so; the first one is enough.
+                if !std::mem::replace(&mut self.gpu_lost, true) {
+                    log::debug("the graphics device is gone");
+                    unsafe {
+                        SetTimer(Some(self.hwnd()), TIMER_GPU, GPU_CHECK_MS, None);
+                    }
+                }
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_GPU => {
+                self.on_gpu_timer();
                 Some(LRESULT(0))
             }
             WM_APP_FRAME => {
