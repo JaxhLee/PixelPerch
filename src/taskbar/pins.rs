@@ -13,7 +13,7 @@ use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{
     IShellItem, IShellItem2, IShellLinkW, KF_FLAG_DEFAULT, SEE_MASK_FLAG_NO_UI, SEE_MASK_INVOKEIDLIST, SHCreateItemFromIDList,
-    SHCreateItemFromParsingName, SHELLEXECUTEINFOW, SHGetIDListFromObject, SHGetKnownFolderPath, SIGDN_DESKTOPABSOLUTEPARSING,
+    SHCreateItemFromParsingName, SHELLEXECUTEINFOW, SHGetIDListFromObject, SHGetKnownFolderPath, SHGetNameFromIDList, SIGDN_DESKTOPABSOLUTEPARSING,
     ShellExecuteExW, ShellLink,
 };
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, SW_SHOWNORMAL};
@@ -23,6 +23,8 @@ use super::tasks::{PinKeys, TaskWindow};
 use crate::events::WM_APP_PINS;
 use super::winwatch::PKEY_APP_USER_MODEL_ID;
 
+/// The shell's own place for File Explorer: what Windows' pin of it opens.
+const FILE_EXPLORER: &str = "::{52205FD8-5DFB-447D-801A-D0B52F2E83E1}";
 /// The Applications folder's parsing prefix (`shell:AppsFolder`).
 const APPS_FOLDER_PARSING: &str = "::{4234D49B-0245-4DF3-B780-3893943456E1}\\";
 const APPS_FOLDER_SHELL: &str = "shell:AppsFolder\\";
@@ -283,10 +285,31 @@ fn link_keys(path: &str) -> PinKeys {
                 .ok()
                 .and_then(|s| s.GetValue(&PKEY_APP_USER_MODEL_ID).ok())
                 .map(|v| v.to_string());
-            Ok(PinKeys { aumid: aumid.filter(|s| !s.is_empty()), exe: exe.filter(|s| !s.is_empty()) })
+            let keys = PinKeys { aumid: aumid.filter(|s| !s.is_empty()), exe: exe.filter(|s| !s.is_empty()) };
+            Ok(if keys.exe.is_none() && opens_file_explorer(&link) { file_explorer_keys() } else { keys })
         }
     };
     read().unwrap_or_else(|_| PinKeys { aumid: None, exe: Some(path.to_string()) })
+}
+
+/// Whether a shortcut that names no program opens File Explorer, as
+/// Windows' own pin of it does (#176).
+fn opens_file_explorer(link: &IShellLinkW) -> bool {
+    unsafe {
+        let Ok(pidl) = link.GetIDList() else { return false };
+        if pidl.is_null() {
+            return false;
+        }
+        let name = SHGetNameFromIDList(pidl, SIGDN_DESKTOPABSOLUTEPARSING).ok().and_then(|s| take_shell_string(s));
+        CoTaskMemFree(Some(pidl as *const _));
+        name.is_some_and(|n| n.eq_ignore_ascii_case(FILE_EXPLORER))
+    }
+}
+
+/// What File Explorer's windows go by.
+fn file_explorer_keys() -> PinKeys {
+    let windows = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+    PinKeys { aumid: Some("Microsoft.Windows.Explorer".into()), exe: Some(format!("{windows}\\explorer.exe")) }
 }
 
 /// What identifies a pin's windows.
@@ -418,6 +441,28 @@ mod tests {
         assert_eq!(moved_to(old, &dirs), Some(r"C:\L\Discord\app-1.0.9213\Discord.exe".to_string()));
         // Not a version folder: nothing to look for.
         assert_eq!(moved_to(r"C:\Tools\Discord.exe", &dirs), None);
+    }
+
+    /// Windows' own File Explorer pin names no program and no app id, only
+    /// the shell's place for it (#176).
+    #[test]
+    fn windows_own_file_explorer_pin_is_explorers() {
+        use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let file = std::env::temp_dir().join(format!("pixelperch-explorer-{}.lnk", std::process::id()));
+        let path = file.to_string_lossy().into_owned();
+        unsafe {
+            let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(format!("shell:{FILE_EXPLORER}")), None).unwrap();
+            let pidl = SHGetIDListFromObject(&item).unwrap();
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+            link.SetIDList(pidl).unwrap();
+            CoTaskMemFree(Some(pidl as *const _));
+            link.cast::<IPersistFile>().unwrap().Save(&HSTRING::from(path.as_str()), true).unwrap();
+        }
+        let keys = keys_for(&path);
+        let _ = std::fs::remove_file(&file);
+        assert_eq!(keys.aumid.as_deref(), Some("Microsoft.Windows.Explorer"));
+        assert!(keys.exe.is_some_and(|e| e.to_lowercase().ends_with("\\explorer.exe") && std::path::Path::new(&e).exists()));
     }
 
     #[test]
