@@ -29,13 +29,15 @@ use windows::core::{BOOL, PCWSTR, Result, w};
 use super::geometry::{self, Side};
 use super::hide::{self, Hiding, Place};
 use super::drop;
-use super::layout::{BUTTON_W, Contents, DOCK_PAD, DockParts, TRAY_W, layout_dock, stretch};
-use super::lens::{GROWTH, Lens};
+#[cfg(test)]
+use super::layout::BUTTON_W;
+use super::layout::{Contents, DOCK_PAD, DockParts, TRAY_W, layout_dock, stretch};
+use super::lens::{MAX_GROWTH, Lens};
 use crate::config::{BarShape, Rgba, StartLogo, TaskbarCfg, Theme};
 use crate::controls::panel::{battery_color, battery_glyph};
 use crate::layout::{RectF, RectI};
 use crate::log;
-use windows::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
+use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_OR, SetWindowRgn};
 use crate::monitors::MonitorInfo;
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
@@ -67,7 +69,7 @@ const LOGO_GAP: f32 = 1.5;
 const HIGHLIGHT: f32 = 28.0;
 const HIGHLIGHT_EDGE: f32 = 4.0;
 const HIGHLIGHT_APART: f32 = 4.0;
-const HIGHLIGHT_RADIUS: f32 = 7.0;
+const ZOOM_APART: f32 = 3.0;
 /// The battery's and clock's highlight: this far inside their cell (DIP).
 const WIDE_INSET: f32 = 3.0;
 const HOVER_ALPHA: u8 = 0x1A;
@@ -88,6 +90,8 @@ const BATTERY_GAP: f32 = 3.0;
 pub const ICON: f32 = 20.0;
 /// Space between a larger icon and the edge of its highlight, together.
 const ICON_ROOM: f32 = 6.0;
+/// Total padding along the dock at full zoom.
+const WAVE_GAP: f32 = 2.0;
 /// A tray icon (Windows' small icon size) and the "^" arrow.
 pub const TRAY_ICON: f32 = 16.0;
 const CHEVRON: f32 = 12.0;
@@ -254,10 +258,14 @@ pub struct Bar {
     pub hits: Vec<(RectF, BarHit)>,
     /// The icons' growth under the pointer.
     pub lens: Lens,
+    pub(super) lens_pending: bool,
+    extensions: Vec<RectI>,
     /// What was last drawn, to draw again as the icons grow.
     scene: Option<BarScene>,
     /// The part the highlight is on, to keep it there as the parts move.
     hovered: Option<BarHit>,
+    /// Stays with the lens until the last frame of its return.
+    zoom_hit: Option<BarHit>,
     /// The strip the dock has along its edge (physical px).
     pub area: RectI,
     /// The strip Windows holds for this dock as an app bar, if any.
@@ -284,8 +292,10 @@ pub struct Bar {
     pub side: Side,
     /// Thickness and gap from the screen edge (DIP).
     thick: f32,
-    /// How large the app icons are, as far as the thickness allows.
+    /// Resting icon scale on this screen.
     icons: f32,
+    pub(super) hover_radius: f32,
+    pub(super) zoom_enabled: bool,
     gap: f32,
     /// The edge a notch dock hangs from; `None` for an island.
     hang: Option<Edge>,
@@ -365,19 +375,28 @@ fn contains(outer: RectI, inner: RectI) -> bool {
 
 const ZERO: Vector2 = Vector2 { x: 0.0, y: 0.0 };
 
-/// How much taller than its set size the dock always is (DIP): as tall as
-/// it grows under the pointer, whose room and corners look better, so it
-/// no longer shrinks back once the pointer leaves.
+/// Fixed padding around the configured dock height, independent of zoom.
 fn rest_swell() -> f32 {
-    Lens::full(0.0).swell()
+    10.0
 }
 
-/// How much more the dock grows under the pointer (DIP), fully in.
-const BUMP: f32 = 4.0;
+/// Leave the screen-facing edge fixed while the icons rise.
+fn lift(icons: f32) -> f32 {
+    (ICON * icons + 16.0).ceil()
+}
 
-/// The dock's bump for `lens`, in step with its effect.
-fn bump(lens: &Lens) -> f32 {
-    BUMP * lens.swell() / Lens::full(0.0).swell()
+/// Reserve the same transparent space before the dock appears as when it
+/// is magnified. Moving the HWND on mouse entry can precede the compositor
+/// update by a frame, shifting the entire dock toward the desktop.
+fn dock_window(mut dock: RectI, side: Side, icons: f32, scale: f32) -> RectI {
+    let extra = (lift(icons) * MAX_GROWTH * scale).ceil() as i32;
+    match side {
+        Side::Bottom => dock.top -= extra,
+        Side::Top => dock.bottom += extra,
+        Side::Right => dock.left -= extra,
+        Side::Left => dock.right += extra,
+    }
+    dock
 }
 
 /// Whether the dock, gone down to `dock`, stays in its `window`: moving a
@@ -403,7 +422,7 @@ fn region_in(dock: RectI, window: RectI) -> RectI {
 impl Bar {
     /// A dock on `side` of `mon`. It shows on its first draw.
     pub fn new(dev: &RenderDevice, mon: &MonitorInfo, cfg: &TaskbarCfg, side: Side) -> Result<Bar> {
-        let (thick, gap) = (cfg.height_dip(), cfg.gap_dip());
+        let (thick, gap) = (dock_thickness(cfg.height_dip(), cfg.icon_scale()), cfg.gap_dip());
         let notch = cfg.shape == BarShape::Notch;
         let hang = notch.then(|| edge_of(side));
         let full = cfg.width == crate::config::BarWidth::Full;
@@ -411,7 +430,7 @@ impl Bar {
         let area = geometry::reserve_rect(mon.rect, mon.scale, thick + rest_swell(), edge, side);
         let first = geometry::dock_rect(area, mon.scale, thick, edge, thick, side);
         let hwnd = create_window(first)?;
-        let visual = match IslandVisual::new(dev, hwnd) {
+        let visual = match IslandVisual::dock(dev, hwnd) {
             Ok(v) => v,
             Err(e) => {
                 unsafe {
@@ -430,7 +449,10 @@ impl Bar {
             parts: DockParts::default(),
             hits: Vec::new(),
             hovered: None,
-            lens: Lens::default(),
+            zoom_hit: None,
+            lens: Lens { gap: cfg.app_spacing_dip(), ..Lens::default() },
+            lens_pending: false,
+            extensions: Vec::new(),
             scene: None,
             area,
             appbar: None,
@@ -445,7 +467,9 @@ impl Bar {
             edge_touched: false,
             side,
             thick,
-            icons: icon_scale(cfg.icon_scale(), thick),
+            icons: cfg.icon_scale(),
+            hover_radius: cfg.hover_radius_dip(),
+            zoom_enabled: cfg.zoom,
             gap,
             hang,
             full,
@@ -461,11 +485,11 @@ impl Bar {
         let s = self.monitor.scale;
         self.area = geometry::reserve_rect(self.monitor.rect, s, self.thick + rest_swell(), self.edge_gap(), self.side);
         // One surface big enough for any size the dock can take.
-        let more = (Lens::full(0.0).swell() * s).ceil();
+        let more = (lift(self.icons) * MAX_GROWTH * s).ceil();
         let (mw, mh) = if self.side.is_vertical() { (more, 0.0) } else { (0.0, more) };
         self.visual.resize_content(dev, self.area.width() as f32 + mw, self.area.height() as f32 + mh)?;
         if self.dock.is_some() {
-            self.lens = Lens::default();
+            self.lens = Lens { gap: self.lens.gap, ..Lens::default() };
             let dock = self.dock_for(self.parts.len, rest_swell());
             self.rest = Some(dock);
             self.jump_to(dock)?;
@@ -511,6 +535,25 @@ impl Bar {
         if self.side.is_vertical() { (0.0, self.shoulder()) } else { (self.shoulder(), 0.0) }
     }
 
+    fn window_for(&self, dock: RectI) -> RectI {
+        if self.hiding.place() == Place::Out {
+            dock_window(dock, self.side, self.icons, self.monitor.scale)
+        } else {
+            dock
+        }
+    }
+
+    pub(super) fn pointer_over(&self) -> bool {
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+        let mut pt = POINT::default();
+        if unsafe { GetCursorPos(&mut pt) }.is_err() { return false; }
+        let Some(dock) = self.dock else { return false };
+        dock.contains(pt.x, pt.y)
+
+            || self.extensions.iter().any(|r| r.contains(pt.x - self.rect.left, pt.y - self.rect.top))
+    }
+
     /// Moves the window to the dock's place `r`: a strip along the screen's
     /// edge while the dock is tucked away, and unseen while it is gone.
     fn set_window(&mut self, r: RectI) -> Result<()> {
@@ -525,9 +568,10 @@ impl Bar {
 
     /// Lets the window take the pointer on `dock` only (or on all of it).
     fn clip(&mut self, dock: Option<RectI>) {
-        if self.clipped == dock {
+        if self.clipped == dock && self.extensions.is_empty() {
             return;
         }
+        self.extensions.clear();
         self.clipped = dock;
         unsafe {
             // The window owns the region from here on.
@@ -598,7 +642,7 @@ impl Bar {
 
     /// Off to where `hiding` says, coming from `was`.
     pub fn put_away(&mut self, was: Place) -> Result<()> {
-        self.lens = Lens::default();
+        self.lens = Lens { gap: self.lens.gap, ..Lens::default() };
         if let Some(rest) = self.rest.filter(|r| self.dock.is_some_and(|d| d != *r)) {
             self.jump_to(rest)?;
         }
@@ -615,9 +659,11 @@ impl Bar {
     fn jump_to(&mut self, dock: RectI) -> Result<()> {
         self.dock = Some(dock);
         self.shrinking = false;
-        self.set_window(dock)?;
+        let window = self.window_for(dock);
+        self.set_window(window)?;
+        if window != dock { self.clip(Some(dock)); }
         let (r, sh) = (self.radius_px(), self.shoulder_px());
-        self.visual.set_shape(size_of_rect(dock), ZERO, r, self.hang, sh, false)
+        self.visual.set_shape(size_of_rect(dock), offset_in(dock, window), r, self.hang, sh, false)
     }
 
     /// Springs the dock to `dock` (see the module notes).
@@ -628,17 +674,19 @@ impl Bar {
         }
         self.dock = Some(dock);
         let (r, hang, sh) = (self.radius_px(), self.hang, self.shoulder_px());
-        if contains(self.rect, dock) {
+        let window = self.window_for(dock);
+        if contains(self.rect, window) {
             self.shrinking = true;
             // Growing back inside a window kept larger: all of it again.
-            self.clip(None);
+            self.clip(Some(old.union(&dock)));
             return self.visual.set_shape(size_of_rect(dock), offset_in(dock, self.rect), r, hang, sh, true);
         }
         // Growing: the glass starts where it was, inside the new window.
         self.shrinking = false;
-        self.visual.set_shape(size_of_rect(old), offset_in(old, dock), r, hang, sh, false)?;
-        self.set_window(dock)?;
-        self.visual.set_shape(size_of_rect(dock), ZERO, r, hang, sh, true)
+        self.visual.set_shape(size_of_rect(old), offset_in(old, window), r, hang, sh, false)?;
+        self.set_window(window)?;
+        if window != dock { self.clip(Some(dock)); }
+        self.visual.set_shape(size_of_rect(dock), offset_in(dock, window), r, hang, sh, true)
     }
 
     /// After a shrink's animation: the window follows the dock. Returns
@@ -704,15 +752,11 @@ impl Bar {
             clock: scene.clock.is_some(),
             desktop: scene.desktop,
         };
-        let swell = rest_swell() + bump(&self.lens);
-        let parts = layout_dock(self.thick + swell, span, vertical, contents, BUTTON_W * self.icons);
+        let parts = layout_dock(self.thick + rest_swell(), span, vertical, contents, button_width(self.icons, self.lens.gap));
         let parts = if self.full { stretch(&parts, span, vertical) } else { parts };
-        let dock = self.dock_for(parts.len, swell);
-        let rest = self.dock_for(parts.len, rest_swell());
-        self.rest = Some(rest);
-        let swollen = !self.lens.at_rest() || self.dock.is_some_and(|d| across(d, vertical) != across(rest, vertical));
-        let res = if swollen { self.swell_to(dock, parts.len) } else { self.spring_to(dock) };
-        if let Err(e) = res {
+        let dock = self.dock_for(parts.len, rest_swell());
+        self.rest = Some(dock);
+        if let Err(e) = self.spring_to(dock) {
             log::debug(&format!("taskbar resize failed: {e}"));
         }
         // Into window coordinates: the window can be larger than the dock.
@@ -720,25 +764,56 @@ impl Bar {
         self.laid = self.rect;
         let (dx, dy) = self.body_start();
         self.parts = parts.moved(at.x / s + dx, at.y / s + dy);
+        magnify(&mut self.parts, self.side, self.icons, self.lens);
         self.hits = hits_of(&self.parts);
+        self.zoom_hit = wave_target(&self.hits, self.side, self.lens);
+        if self.hiding.place() == Place::Out {
+            let base = if self.shrinking { self.clipped.unwrap_or(dock) } else { dock };
+            if self.lens.at_rest() {
+                self.clip(Some(base));
+            } else {
+                self.clip_icons(base);
+            }
+        }
     }
 
-    /// Puts the dock on `dock` at once, in a window with room for all it
-    /// may still swell; back to its own size once it has gone down.
-    fn swell_to(&mut self, dock: RectI, len: f32) -> Result<()> {
-        if self.lens.at_rest() {
-            return self.settle(dock);
+    /// Keep the transparent space above the other buttons click-through.
+    fn clip_icons(&mut self, dock: RectI) {
+        let mut extra = Vec::new();
+        for &(cell, hit) in &self.hits {
+            if !matches!(hit, BarHit::Start | BarHit::Search | BarHit::Task(_)) { continue; }
+            let zoom = icon_zoom(cell, self.side, self.icons, self.lens);
+            if zoom <= self.icons { continue; }
+            let task = match hit {
+                BarHit::Task(i) => self.scene.as_ref().and_then(|s| s.tasks.get(i)),
+                _ => None,
+            };
+            let badge = task.is_some_and(|t| t.badge.is_some());
+            let highlight = (badge && self.zoom_hit == Some(hit)) || task.is_some_and(|t| t.flashing);
+            let extension = icon_extension(cell, self.side, zoom, badge, highlight);
+            let r = cell_on_screen(self.rect, extension, self.monitor.scale);
+            if !contains(dock, r) { extra.push(region_in(r, self.rect)); }
         }
-        let window = self.dock_for(len, rest_swell() + BUMP);
-        self.dock = Some(dock);
-        self.shrinking = false;
-        if self.rect != window {
-            self.set_window(window)?;
-        } else {
-            self.clip(None);
+        if self.clipped == Some(dock) && self.extensions == extra { return; }
+        let base = region_in(dock, self.rect);
+        unsafe {
+            let region = CreateRectRgn(base.left, base.top, base.right, base.bottom);
+            if region.is_invalid() { return; }
+            for r in &extra {
+                let part = CreateRectRgn(r.left, r.top, r.right, r.bottom);
+                if !part.is_invalid() {
+                    let _ = CombineRgn(Some(region), Some(region), Some(part), RGN_OR);
+                    let _ = DeleteObject(part.into());
+                }
+            }
+            if SetWindowRgn(self.hwnd, Some(region), true) == 0 {
+                let _ = DeleteObject(region.into());
+                log::debug("taskbar icon region failed");
+                return;
+            }
         }
-        let (r, sh) = (self.radius_px(), self.shoulder_px());
-        self.visual.set_shape(size_of_rect(dock), offset_in(dock, window), r, self.hang, sh, false)
+        self.clipped = Some(dock);
+        self.extensions = extra;
     }
 
     /// Paints the last scene again, where everything already is.
@@ -753,7 +828,7 @@ impl Bar {
             w: dock.width() as f32 / s - 2.0 * dx,
             h: dock.height() as f32 / s - 2.0 * dy,
         };
-        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, radius: self.radius_dip() };
+        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, hovered: self.zoom_hit, hover_radius: self.hover_radius, zoom_enabled: self.zoom_enabled, radius: self.radius_dip() };
         let res = draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, s, |p| paint(p, &self.parts, body, scene, &look));
         if let Err(e) = res {
             log::debug(&format!("taskbar draw failed: {e}"));
@@ -764,17 +839,15 @@ impl Bar {
     pub fn show_hover(&mut self, part: Option<BarHit>, theme: &Theme) {
         self.hovered = part;
         let s = self.monitor.scale;
+        // Zooming buttons paint their own highlight above the glass clip.
+        let part = part.filter(|hit| match hit {
+            BarHit::Task(i) => !self.zoom_enabled && self.scene.as_ref().and_then(|s| s.tasks.get(*i)).is_some_and(|t| t.badge.is_some()),
+            BarHit::Start | BarHit::Search => false,
+            _ => true,
+        });
         let vertical = self.side.is_vertical();
-        // It glides straight to the size its icon is growing to.
-        let full = self.lens.on.then(|| self.thick + rest_swell() + BUMP);
         let cell = part.and_then(|hv| self.hits.iter().find(|(_, h)| *h == hv)).map(|(r, hit)| {
-            let cell = match full {
-                Some(t) if vertical => RectF { x: 0.0, w: t, ..*r },
-                Some(t) => RectF { y: 0.0, h: t, ..*r },
-                None => *r,
-            };
-            let app = matches!(hit, BarHit::Start | BarHit::Search | BarHit::Task(_));
-            let grows = app && full.is_some();
+            let cell = *r;
             let r = match hit {
                 BarHit::Battery if !vertical => wide_highlight(cell, self.side, HIGHLIGHT),
                 BarHit::Clock | BarHit::Lang => {
@@ -787,12 +860,23 @@ impl Bar {
                     wide_highlight(cell, self.side, two_line_across(self.thick, room))
                 }
                 BarHit::Battery | BarHit::Desktop => wide_highlight(cell, self.side, self.thick - 2.0 * WIDE_INSET),
-                _ => highlight_rect(cell, self.side, if grows { 1.0 + GROWTH } else { 1.0 } * if app { self.icons } else { 1.0 }),
+                BarHit::Start | BarHit::Search | BarHit::Task(_) => {
+                    resting_highlight(cell, self.side, self.icons, icon_zoom(cell, self.side, self.icons, self.lens))
+                }
+                _ => highlight_rect(cell, self.side, 1.0),
             };
             RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s }
         });
         let c = Rgba(theme.text.0, theme.text.1, theme.text.2, HOVER_ALPHA);
-        if let Err(e) = self.visual.set_highlight(cell, HIGHLIGHT_RADIUS * s, c) {
+        // The wave already animates the button. A second spring would lag
+        // behind its indicator, especially when crossing several buttons.
+        let radius = cell.map_or(0.0, |r| (self.hover_radius * s).min(r.w.min(r.h) / 2.0));
+        let result = if self.lens.at_rest() {
+            self.visual.set_highlight(cell, radius, c)
+        } else {
+            self.visual.set_highlight_now(cell, radius, c)
+        };
+        if let Err(e) = result {
             log::debug(&format!("taskbar hover failed: {e}"));
         }
     }
@@ -829,11 +913,6 @@ pub fn chevron_glyph(side: Side, open: bool) -> char {
         Side::Right => (LEFT, RIGHT),
     };
     if open { back } else { into }
-}
-
-/// How thick `r` is, across a dock's length (px).
-fn across(r: RectI, vertical: bool) -> i32 {
-    if vertical { r.width() } else { r.height() }
 }
 
 /// A `size` square in the middle of `cell`.
@@ -942,6 +1021,9 @@ struct Look<'a> {
     hair: f32,
     /// The icon size chosen (see `icon_scale`).
     icons: f32,
+    hover_radius: f32,
+    zoom_enabled: bool,
+    hovered: Option<BarHit>,
     /// Its corners (DIP): square while it lies flat.
     radius: f32,
 }
@@ -949,9 +1031,92 @@ struct Look<'a> {
 impl Look<'_> {
     /// How much an icon in `cell` has grown: its size, and the pointer.
     fn zoom(&self, cell: RectF) -> f32 {
-        let (centre, len) = if self.side.is_vertical() { (cell.y + cell.h / 2.0, cell.h) } else { (cell.x + cell.w / 2.0, cell.w) };
-        self.icons * self.lens.scale(centre, len)
+        icon_zoom(cell, self.side, self.icons, self.lens)
     }
+}
+
+fn icon_zoom(cell: RectF, side: Side, icons: f32, lens: Lens) -> f32 {
+    let (centre, len) = if side.is_vertical() { (cell.y + cell.h / 2.0, cell.h) } else { (cell.x + cell.w / 2.0, cell.w) };
+    let wanted = icons * lens.scale(centre, button_width(icons, lens.gap));
+    wanted.min((len - WAVE_GAP) / ICON).max(icons)
+}
+
+/// Expand the buttons themselves so drawing, hit testing and previews all
+/// follow the same wave. The tray and the overflow button stay in place.
+fn magnify(parts: &mut DockParts, side: Side, icons: f32, lens: Lens) {
+    if lens.strength <= 0.0 { return; }
+    let vertical = side.is_vertical();
+    let along = |r: RectF| if vertical { (r.y, r.h) } else { (r.x, r.w) };
+    let start = along(parts.start).0;
+    let last = parts.tasks.last().copied().or(parts.search).unwrap_or(parts.start);
+    let (at, len) = along(last);
+    let button = button_width(icons, lens.gap);
+    let edge = |v| lens.boundary(v, button, start, at + len);
+    for r in std::iter::once(&mut parts.start).chain(parts.search.iter_mut()).chain(parts.tasks.iter_mut()) {
+        if !has_room(*r) { continue; }
+        let (a, w) = along(*r);
+        let (left, right) = (edge(a), edge(a + w));
+        if vertical {
+            r.y = left;
+            r.h = right - left;
+        } else {
+            r.x = left;
+            r.w = right - left;
+        }
+        let growth = icon_zoom(*r, side, icons, lens) / icons - 1.0;
+        let rise = lift(icons) * growth;
+        if vertical {
+            r.w += rise;
+            if side == Side::Right { r.x -= rise; }
+        } else {
+            r.h += rise;
+            if side == Side::Bottom { r.y -= rise; }
+        }
+    }
+}
+
+/// The pointer may have left, but the lens still has a position as it
+/// shrinks. Use that position for both drawing and clipping.
+fn wave_target(hits: &[(RectF, BarHit)], side: Side, lens: Lens) -> Option<BarHit> {
+    if lens.strength <= 0.0 { return None; }
+    hits.iter().find_map(|(cell, hit)| {
+        let (start, len) = if side.is_vertical() { (cell.y, cell.h) } else { (cell.x, cell.w) };
+        (matches!(hit, BarHit::Start | BarHit::Search | BarHit::Task(_))
+            && lens.at >= start && lens.at < start + len).then_some(*hit)
+    })
+}
+
+/// Follow the moving icon centre, leaving the running indicator at rest.
+fn raised_highlight(cell: RectF, side: Side, zoom: f32) -> RectF {
+    let (along, across) = if side.is_vertical() { (cell.h, cell.w) } else { (cell.w, cell.h) };
+    let size = (ICON * zoom + 8.0).min(along - 1.0).min(across - 2.0);
+    centred(cell, size)
+}
+
+fn paint_hover(p: &mut Painter, cell: RectF, hit: BarHit, look: &Look) {
+    if look.zoom_enabled && look.hovered == Some(hit) {
+        let r = raised_highlight(cell, look.side, look.zoom(cell));
+        let Rgba(red, green, blue, _) = look.theme.text;
+        p.round_rect(r, look.hover_radius.min(r.w / 2.0), Rgba(red, green, blue, (HOVER_ALPHA as f32 * look.lens.strength).round() as u8));
+    }
+}
+
+/// Limit the extra window region to the pixels the highlight or badge can
+/// occupy. One DIP covers rounding on fractional display scales.
+fn icon_extension(cell: RectF, side: Side, zoom: f32, badge: bool, highlight: bool) -> RectF {
+    let size = if highlight { raised_highlight(cell, side, zoom).w } else { ICON * zoom };
+    let mut r = centred(cell, size + 2.0);
+    if badge {
+        r.y -= BADGE_OVER;
+        r.h += BADGE_OVER;
+        r.w += BADGE_OVER;
+    }
+    r
+}
+
+fn icon_slot(cell: RectF, zoom: f32, scale: f32) -> RectF {
+    let px = super::icons::dock_icon_px(ICON * zoom, scale) as u32;
+    cell.centred_pixels(px, px, scale)
 }
 
 fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look: &Look) {
@@ -966,8 +1131,8 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     if let Some(cell) = parts.search {
         p.icon(GLYPH_SEARCH, cell, SEARCH_ICON * look.zoom(cell), theme.text);
     }
-    for (cell, t) in parts.tasks.iter().zip(&scene.tasks) {
-        task(p, *cell, t, scene.accent, look);
+    for (i, (cell, t)) in parts.tasks.iter().zip(&scene.tasks).enumerate() {
+        task(p, *cell, i, t, scene.accent, look);
     }
     if let Some(more) = parts.more {
         p.icon(GLYPH_MORE, more, ICON * 0.75 * look.icons, theme.text);
@@ -1034,23 +1199,37 @@ fn desktop_mark(cell: RectF, side: Side) -> RectF {
 
 /// One app's button: its background when in front or flashing, its icon
 /// (or a plain app glyph), and the running pill.
-fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
+fn task(p: &mut Painter, cell: RectF, index: usize, t: &TaskCell, accent: Rgba, look: &Look) {
     let (theme, side) = (look.theme, look.side);
+    // Windows can request attention without posting a notification.
     let back = if t.flashing {
         Some(Rgba(accent.0, accent.1, accent.2, FLASH_ALPHA))
-    } else if t.active {
+    } else if t.badge.is_some() && t.active && !look.zoom_enabled {
         Some(Rgba(theme.text.0, theme.text.1, theme.text.2, ACTIVE_ALPHA))
     } else {
         None
     };
     let zoom = look.zoom(cell);
+    let hl = resting_highlight(cell, side, look.icons, zoom);
     if let Some(c) = back {
-        p.round_rect(highlight_rect(cell, side, zoom), HIGHLIGHT_RADIUS * zoom, c);
+        let plate = if look.zoom_enabled { raised_highlight(cell, side, zoom) } else { hl };
+        p.round_rect(plate, look.hover_radius.min(plate.w.min(plate.h) / 2.0), c);
+    } else if t.badge.is_some() {
+        paint_hover(p, cell, BarHit::Task(index), look);
     }
-    let icon = centred(cell, ICON * zoom);
+    // Snap the resting bitmap and the fully raised icon. Keep intermediate
+    // frames continuous so small changes in size don't cause a one-pixel hop.
+    let icon = if zoom == look.icons {
+        icon_slot(cell, zoom, 1.0 / look.hair)
+    } else if look.lens.strength == 1.0 {
+        let px = (ICON * zoom / look.hair).round() as u32;
+        cell.centred_pixels(px, px, 1.0 / look.hair)
+    } else {
+        centred(cell, ICON * zoom)
+    };
     match (&t.icon, &t.large) {
-        (_, Some(large)) if zoom >= ZOOM_MIN => p.scaled_image(large, icon),
-        (Some(bmp), _) => p.crisp_image(bmp, icon),
+        (_, Some(large)) if zoom >= look.icons * ZOOM_MIN => p.scaled_image(large, icon),
+        (Some(bmp), _) => p.scaled_image(bmp, icon),
         (None, _) => p.icon(GLYPH_APP, icon, ICON * 0.8 * zoom, theme.subtext),
     }
     if let Some(n) = &t.badge {
@@ -1061,7 +1240,7 @@ fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
     }
     if t.running {
         let c = if t.active { accent } else { theme.subtext };
-        let pill = pill_rect(cell, side, t.active, zoom);
+        let pill = pill_rect(hl, side, t.active);
         p.round_rect(pill, PILL_THICK / 2.0, c);
     }
 }
@@ -1072,11 +1251,11 @@ fn badge_rect(icon: RectF, w: f32) -> RectF {
     RectF { x: icon.x + icon.w + BADGE_OVER - w, y: icon.y - BADGE_OVER, w, h: BADGE_H }
 }
 
-/// The square behind an icon (hovered, or its app in front): centred on it,
-/// with room for the running pill beside it. It grows with its icon.
+/// The square behind an icon grows up to the gap between buttons.
 fn highlight_rect(cell: RectF, side: Side, zoom: f32) -> RectF {
     let (across, along) = if side.is_vertical() { (cell.w, cell.h) } else { (cell.h, cell.w) };
-    let size = HIGHLIGHT.min(along - HIGHLIGHT_APART) * zoom;
+    let gap = if zoom > 1.0 { ZOOM_APART } else { HIGHLIGHT_APART };
+    let size = (HIGHLIGHT * zoom).min(along - gap);
     centred(cell, size.min(across - 2.0 * HIGHLIGHT_EDGE))
 }
 
@@ -1110,25 +1289,74 @@ fn speed_spots(cell: RectF, icon: bool, text_w: f32) -> (RectF, f32) {
     (RectF { x, w: MIC_ICON, ..cell }, x + icon_w)
 }
 
-/// The icon size chosen, made smaller where the dock is too thin for it:
-/// the grown icon keeps a little space inside its highlight.
-fn icon_scale(chosen: f32, thick: f32) -> f32 {
-    let room = (thick - 2.0 * HIGHLIGHT_EDGE - ICON_ROOM) / ICON;
-    chosen.min(room).max(1.0)
+/// Hover space is added only during the animation.
+fn dock_thickness(chosen: f32, icons: f32) -> f32 {
+    chosen.max((ICON * icons + 2.0 * HIGHLIGHT_EDGE + ICON_ROOM - rest_swell()).ceil())
 }
 
-/// The running pill: centred along the cell, midway between the screen-edge
-/// side and the highlight; longer for the app in front.
-fn pill_rect(cell: RectF, side: Side, active: bool, zoom: f32) -> RectF {
-    let len = if active { PILL_ACTIVE } else { PILL_RUNNING };
-    let across = if side.is_vertical() { cell.w } else { cell.h };
-    let inset = ((across - highlight_rect(cell, side, zoom).w) / 2.0 - PILL_THICK) / 2.0;
+/// Keep the resting row compact. The wave borrows space from neighbours.
+fn button_width(icons: f32, gap: f32) -> f32 {
+    ICON * icons + gap
+}
+
+/// Undo only the rise, keeping the horizontal movement. The hover plate
+/// and the running indicator stay level even when the icon clears the glass.
+fn resting_highlight(mut cell: RectF, side: Side, icons: f32, zoom: f32) -> RectF {
+    let rise = lift(icons) * (zoom / icons - 1.0);
     if side.is_vertical() {
-        let x = if side == Side::Left { cell.x + inset } else { cell.x + cell.w - inset - PILL_THICK };
-        RectF { x, y: cell.y + (cell.h - len) / 2.0, w: PILL_THICK, h: len }
+        cell.w -= rise;
+        if side == Side::Right { cell.x += rise; }
     } else {
-        let y = if side == Side::Top { cell.y + inset } else { cell.y + cell.h - inset - PILL_THICK };
-        RectF { x: cell.x + (cell.w - len) / 2.0, y, w: len, h: PILL_THICK }
+        cell.h -= rise;
+        if side == Side::Bottom { cell.y += rise; }
+    }
+    // The width follows the available slot. Its height stays the same
+    // even when a neighbouring icon borrows some of that width.
+    let mut base = cell;
+    let plate = ICON * icons + 12.0;
+    if side.is_vertical() {
+        base.y += (cell.h - plate) / 2.0;
+        base.h = plate;
+    } else {
+        base.x += (cell.w - plate) / 2.0;
+        base.w = plate;
+    }
+    let mut hl = app_highlight(base, side, icons);
+    let gap = if icons > 1.0 { ZOOM_APART } else { HIGHLIGHT_APART };
+    if side.is_vertical() {
+        hl.h = hl.h.min(cell.h - gap);
+        hl.y = cell.y + (cell.h - hl.h) / 2.0;
+    } else {
+        hl.w = hl.w.min(cell.w - gap);
+        hl.x = cell.x + (cell.w - hl.w) / 2.0;
+    }
+    hl
+}
+
+/// Thin or tightly spaced buttons may need a little extra room on the
+/// screen edge for the indicator. Leave the icon centred in its cell.
+fn app_highlight(cell: RectF, side: Side, zoom: f32) -> RectF {
+    let mut hl = highlight_rect(cell, side, zoom);
+    let extra = (ICON * zoom / 2.0 + PILL_THICK + 2.0 - hl.w / 2.0).max(0.0);
+    if side.is_vertical() {
+        hl.w += extra;
+        if side == Side::Left { hl.x -= extra; }
+    } else {
+        hl.h += extra;
+        if side == Side::Top { hl.y -= extra; }
+    }
+    hl
+}
+
+/// The outside edge of the indicator is flush with the button's edge.
+fn pill_rect(hl: RectF, side: Side, active: bool) -> RectF {
+    let len = if active { PILL_ACTIVE } else { PILL_RUNNING };
+    if side.is_vertical() {
+        let x = if side == Side::Left { hl.x } else { hl.x + hl.w - PILL_THICK };
+        RectF { x, y: hl.y + (hl.h - len) / 2.0, w: PILL_THICK, h: len }
+    } else {
+        let y = if side == Side::Top { hl.y } else { hl.y + hl.h - PILL_THICK };
+        RectF { x: hl.x + (hl.w - len) / 2.0, y, w: len, h: PILL_THICK }
     }
 }
 
@@ -1361,18 +1589,20 @@ mod tests {
     }
 
     #[test]
-    fn a_grown_icon_stays_inside_its_highlight_and_both_inside_the_dock() {
-        for thick in [32.0, 36.0, 48.0, 72.0] {
-            let cell = RectF { x: 0.0, y: 100.0, w: thick + Lens::full(0.0).swell(), h: 36.0 };
-            let hl = highlight_rect(cell, Side::Left, 1.0 + GROWTH);
-            let icon = centred(cell, ICON * (1.0 + GROWTH));
-            assert!(hl.x >= cell.x + HIGHLIGHT_EDGE && hl.x + hl.w <= cell.x + cell.w - HIGHLIGHT_EDGE, "{thick}");
-            assert!(icon.x >= hl.x + 3.0 && icon.y >= hl.y + 3.0, "{thick}");
-        }
+    fn a_wave_lifts_the_middle_and_moves_its_neighbours_apart() {
+        let mut p = layout_dock(56.0, 1200.0, false, Contents { tasks: 9, clock: true, ..Contents::default() }, button_width(1.3, 12.0));
+        let rest = p.clone();
+        let r = p.tasks[4];
+        let lens = Lens::full(r.x + r.w / 2.0);
+        magnify(&mut p, Side::Bottom, 1.3, lens);
+        assert!(p.tasks[4].y < p.tasks[3].y && p.tasks[3].y < p.tasks[2].y);
+        assert!(p.tasks[3].x < rest.tasks[3].x && p.tasks[5].x > rest.tasks[5].x);
+        assert_eq!(p.clock, rest.clock);
+        assert_eq!(hit_at(&hits_of(&p), lens.at, 20.0), Some(BarHit::Task(4)));
     }
 
     #[test]
-    fn the_highlight_is_a_square_around_the_icon_clear_of_the_pill() {
+    fn the_running_indicator_clears_the_icon_on_every_side() {
         // Every thickness Settings offers, on every side.
         for thick in [32.0, 40.0, 48.0, 72.0] {
             for side in [Side::Left, Side::Right, Side::Top, Side::Bottom] {
@@ -1381,9 +1611,10 @@ mod tests {
                 let mid = |r: RectF| (r.x + r.w / 2.0, r.y + r.h / 2.0);
                 assert_eq!((hl.w, mid(hl)), (hl.h, mid(icon)), "{thick} {side:?}");
                 assert!(hl.w >= ICON + 4.0);
-                let pill = pill_rect(cell, side, true, 1.0);
-                let apart = pill.x + pill.w <= hl.x || hl.x + hl.w <= pill.x || pill.y + pill.h <= hl.y || hl.y + hl.h <= pill.y;
-                assert!(apart, "{thick} {side:?}: {pill:?} {hl:?}");
+                let button = app_highlight(cell, side, 1.0);
+                let pill = pill_rect(button, side, true);
+                let apart = pill.x + pill.w <= icon.x || icon.x + icon.w <= pill.x || pill.y + pill.h <= icon.y || icon.y + icon.h <= pill.y;
+                assert!(apart, "{thick} {side:?}: {pill:?} {icon:?}");
                 assert!(pill.x >= cell.x && pill.y >= cell.y && pill.x + pill.w <= cell.x + cell.w && pill.y + pill.h <= cell.y + cell.h);
             }
         }
@@ -1392,21 +1623,139 @@ mod tests {
     }
 
     #[test]
-    fn larger_icons_fit_in_the_dock_and_their_highlight() {
-        assert_eq!(icon_scale(1.0, 48.0), 1.0);
-        assert_eq!(icon_scale(1.3, 48.0), 1.3);
-        // A thin dock has no room for them; never smaller than usual.
-        assert_eq!(icon_scale(1.5, 32.0), 1.0);
-        for thick in [32.0, 40.0, 48.0, 72.0] {
-            for chosen in [1.0, 1.2, 1.5] {
-                let k = icon_scale(chosen, thick);
-                let cell = RectF { x: 100.0, y: 0.0, w: BUTTON_W * k, h: thick };
-                let (hl, icon) = (highlight_rect(cell, Side::Bottom, k), centred(cell, ICON * k));
-                assert!(hl.y >= HIGHLIGHT_EDGE && hl.y + hl.h <= thick - HIGHLIGHT_EDGE, "{thick} {chosen}");
-                if k > 1.0 {
-                    assert!(icon.x >= hl.x + 2.9 && icon.y >= hl.y + 2.9, "{thick} {chosen}: {hl:?} {icon:?}");
+    fn the_glass_and_indicator_stay_level_while_the_icon_rises() {
+        let icons = 1.3;
+        let w = button_width(icons, 12.0);
+        let rest = layout_dock(56.0, 1000.0, false, Contents { no_start: true, tasks: 9, ..Contents::default() }, w);
+        let r = rest.tasks[4];
+        let at = r.x + r.w / 2.0;
+        let plate = app_highlight(r, Side::Bottom, icons);
+        for growth in [0.10, 0.55, 1.0] {
+            for strength in [0.0, 0.5, 1.0] {
+                let lens = Lens { growth, strength, ..Lens::full(at) };
+                let mut parts = rest.clone();
+                magnify(&mut parts, Side::Bottom, icons, lens);
+                let cell = parts.tasks[4];
+                let zoom = icon_zoom(cell, Side::Bottom, icons, lens);
+                let hl = resting_highlight(cell, Side::Bottom, icons, zoom);
+                assert!((hl.y - plate.y).abs() < 0.001 && (hl.h - plate.h).abs() < 0.001);
+                assert_eq!(rest.len, parts.len);
+                if strength == 1.0 {
+                    assert!((zoom / icons - 1.0 - growth).abs() < 0.001);
+                    let icon = centred(cell, ICON * zoom);
+                    assert!(icon.y < centred(r, ICON * icons).y);
+                    assert!(icon.y + icon.h < pill_rect(hl, Side::Bottom, true).y);
+                    if growth >= 0.55 {
+                        assert!(icon.y < 0.0);
+                        assert_eq!(hit_at(&hits_of(&parts), at, icon.y + 1.0), Some(BarHit::Task(4)));
+                    }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_highlight_stays_with_the_returning_icon_until_it_settles() {
+        let p = layout_dock(66.0, 900.0, false, Contents { tasks: 3, clock: true, ..Contents::default() }, 52.0);
+        let hits = hits_of(&p);
+        let lens = Lens::full(p.tasks[1].x + 26.0);
+        assert_eq!(wave_target(&hits, Side::Bottom, lens), Some(BarHit::Task(1)));
+        let leaving = Lens { on: false, strength: 0.4, ..lens };
+        assert_eq!(wave_target(&hits, Side::Bottom, leaving), Some(BarHit::Task(1)));
+        assert_eq!(wave_target(&hits, Side::Bottom, Lens { strength: 0.0, ..leaving }), None);
+        assert_eq!(wave_target(&hits, Side::Bottom, Lens::full(p.clock.unwrap().x + 10.0)), None);
+    }
+
+    #[test]
+    fn raised_highlights_follow_icons_and_stay_inside_the_window_region() {
+        let icons = 2.2;
+        for side in [Side::Top, Side::Bottom, Side::Right, Side::Left] {
+            for gap in [4.0, 8.0, 12.0, 32.0] {
+                let w = button_width(icons, gap);
+                let mut previous = 0.0;
+                for strength in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                    let lens = Lens { gap, strength, growth: 0.65, ..Lens::full(DOCK_PAD + 4.5 * w) };
+                    let mut p = layout_dock(66.0, 1600.0, side.is_vertical(), Contents { no_start: true, tasks: 9, ..Contents::default() }, w);
+                    magnify(&mut p, side, icons, lens);
+                    let cell = p.tasks[4];
+                    let zoom = icon_zoom(cell, side, icons, lens);
+                    let plate = raised_highlight(cell, side, zoom);
+                    let icon = centred(cell, ICON * zoom);
+                    let ext = icon_extension(cell, side, zoom, true, true);
+                    assert!(plate.w >= previous && plate.w > icon.w);
+                    assert!((plate.x + plate.w / 2.0 - icon.x - icon.w / 2.0).abs() < 0.001);
+                    assert!((plate.y + plate.h / 2.0 - icon.y - icon.h / 2.0).abs() < 0.001);
+                    assert!(ext.contains(plate.x, plate.y) && ext.contains(plate.x + plate.w, plate.y + plate.h));
+                    previous = plate.w;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn compact_spacing_keeps_magnified_neighbours_separate() {
+        for icons in [1.0, 1.8, 2.5] {
+            for gap in [4.0, 8.0, 12.0, 32.0] {
+                let w = button_width(icons, gap);
+                let row = layout_dock(64.0, 1920.0, false, Contents { no_start: true, tasks: 18, clock: true, ..Contents::default() }, w);
+                assert!((row.tasks[1].x - row.tasks[0].x - ICON * icons - gap).abs() < 0.001);
+                for n in 0..=72 {
+                    let mut p = row.clone();
+                    let lens = Lens { gap, growth: 1.0, ..Lens::full(DOCK_PAD + w * n as f32 / 4.0) };
+                    magnify(&mut p, Side::Bottom, icons, lens);
+                    assert_eq!(row.clock, p.clock);
+                    for cell in p.tasks {
+                        let k = icon_zoom(cell, Side::Bottom, icons, lens);
+                        assert!(cell.w >= ICON * k + WAVE_GAP - 0.001, "{cell:?}, {icons}, {gap}, {n}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn larger_icons_fit_in_the_dock_and_their_highlight() {
+        assert_eq!(dock_thickness(32.0, 1.0), 32.0);
+        assert_eq!(dock_thickness(48.0, 2.5), 54.0);
+        for icons in [1.0, 1.3, 1.5, 2.0, 2.5] {
+            let thick = dock_thickness(32.0, icons) + rest_swell();
+            let button = button_width(icons, 12.0);
+            for side in [Side::Bottom, Side::Left, Side::Top, Side::Right] {
+                let vertical = side.is_vertical();
+                let rest = layout_dock(thick, 1600.0, vertical, Contents { tasks: 10, ..Contents::default() }, button);
+                for (growth, n) in [0.1, 0.55, 1.0].into_iter().flat_map(|g| (0..=44).map(move |n| (g, n))) {
+                    let lens = Lens { growth, ..Lens::full(DOCK_PAD + button * n as f32 / 4.0) };
+                    let mut parts = rest.clone();
+                    magnify(&mut parts, side, icons, lens);
+                    let mut end = DOCK_PAD;
+                    for cell in std::iter::once(parts.start).chain(parts.tasks) {
+                        let k = icon_zoom(cell, side, icons, lens);
+                        let hl = resting_highlight(cell, side, icons, k);
+                        let (at, along, across) = if vertical { (cell.y, cell.h, cell.w) } else { (cell.x, cell.w, cell.h) };
+                        assert!((at - end).abs() < 0.001);
+                        end = at + along;
+                        assert!(along >= ICON * k + WAVE_GAP - 0.001);
+                        assert!(across <= thick + lift(icons) + 0.001);
+                        assert!(hl.x >= cell.x && hl.y >= cell.y && hl.x + hl.w <= cell.x + cell.w && hl.y + hl.h <= cell.y + cell.h);
+                    }
+                    assert!((end + DOCK_PAD - rest.len).abs() < 0.001);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn large_icons_leave_room_for_the_clock_and_overflow() {
+        let contents = Contents { tasks: 21, search: true, clock: true, lang: true, mic: true, net: true, sound: true, quick: true, desktop: true, ..Contents::default() };
+        for (width, scale) in [(2560.0, 1.25), (3840.0, 1.5), (3840.0, 2.0)] {
+            let span = width / scale;
+            let parts = layout_dock(78.0, span, false, contents, button_width(2.5, 26.0));
+            assert!(parts.len <= span);
+            assert_eq!(parts.more.is_some(), parts.tasks.len() < contents.tasks);
+            assert_eq!(parts.more.is_some(), span < 2000.0);
+            let last = parts.more.unwrap_or(*parts.tasks.last().unwrap());
+            assert!(last.x + last.w <= parts.divider.x);
+            assert!(parts.clock.unwrap().x > parts.divider.x);
         }
     }
 
@@ -1435,7 +1784,7 @@ mod tests {
     #[test]
     fn the_battery_sits_in_the_middle_of_its_highlight() {
         for thick in [32.0, 36.0, 48.0, 72.0] {
-            let swollen = thick + Lens::full(0.0).swell();
+            let swollen = thick + rest_swell();
             let cell = RectF { x: 100.0, y: 0.0, w: super::super::layout::BATTERY_LEN, h: swollen };
             let hl = wide_highlight(cell, Side::Bottom, HIGHLIGHT);
             // As tall as the arrow's and the microphone's, at the same height.
@@ -1455,12 +1804,31 @@ mod tests {
 
     #[test]
     fn the_running_pill_faces_the_screen_edge_and_grows_when_active() {
-        let v = RectF { x: 0.0, y: 100.0, w: 40.0, h: 36.0 };
-        assert_eq!(pill_rect(v, Side::Left, true, 1.0), RectF { x: 1.5, y: 110.0, w: 3.0, h: 16.0 });
-        assert_eq!(pill_rect(v, Side::Right, false, 1.0), RectF { x: 35.5, y: 115.0, w: 3.0, h: 6.0 });
-        let h = RectF { x: 100.0, y: 0.0, w: 36.0, h: 40.0 };
-        assert_eq!(pill_rect(h, Side::Bottom, false, 1.0), RectF { x: 115.0, y: 35.5, w: 6.0, h: 3.0 });
-        assert_eq!(pill_rect(h, Side::Top, true, 1.0), RectF { x: 110.0, y: 1.5, w: 16.0, h: 3.0 });
+        let cell = RectF { x: 0.0, y: 100.0, w: 42.0, h: 56.0 };
+        for side in [Side::Left, Side::Right, Side::Top, Side::Bottom] {
+            let hl = app_highlight(cell, side, 1.3);
+            for active in [true, false] {
+                let pill = pill_rect(hl, side, active);
+                assert_eq!(pill.w.max(pill.h), if active { PILL_ACTIVE } else { PILL_RUNNING });
+                match side {
+                    Side::Left => assert_eq!(pill.x, hl.x),
+                    Side::Right => assert_eq!(pill.x + pill.w, hl.x + hl.w),
+                    Side::Bottom => assert_eq!(pill.y + pill.h, hl.y + hl.h),
+                    Side::Top => assert_eq!(pill.y, hl.y),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn resting_icons_land_on_whole_pixels_at_fractional_scales() {
+        let cell = RectF { x: 35.5, y: 0.0, w: 42.0, h: 56.0 };
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            let r = icon_slot(cell, 1.3, scale);
+            for v in [r.x, r.y, r.w, r.h] {
+                assert!((v * scale - (v * scale).round()).abs() < 0.0001);
+            }
+        }
     }
 
     #[test]
@@ -1468,6 +1836,25 @@ mod tests {
         let win = RectI { left: 10, top: 447, right: 70, bottom: 633 };
         let cell = RectF { x: 0.0, y: 50.0, w: 48.0, h: 44.0 };
         assert_eq!(cell_on_screen(win, cell, 1.25), RectI { left: 10, top: 510, right: 70, bottom: 565 });
+    }
+
+    #[test]
+    fn entering_and_leaving_the_dock_never_moves_its_glass() {
+        for side in [Side::Bottom, Side::Top, Side::Left, Side::Right] {
+            for scale in [1.0, 1.25, 1.5, 2.0] {
+                let monitor = RectI { left: -2560, top: 0, right: 0, bottom: 1440 };
+                let area = geometry::reserve_rect(monitor, scale, 66.0, 6.0, side);
+                let dock = geometry::dock_rect(area, scale, 66.0, 6.0, 600.0, side);
+                let window = dock_window(dock, side, 2.2, scale);
+                let base = region_in(dock, window);
+                assert_eq!((base.left + window.left, base.top + window.top), (dock.left, dock.top));
+                assert_eq!((base.width(), base.height()), (dock.width(), dock.height()));
+                for growth in [0.0, 0.65, 1.0, 0.65, 0.0] {
+                    let needed = geometry::dock_rect(area, scale, 66.0 + lift(2.2) * growth, 6.0, 600.0, side);
+                    assert!(contains(window, needed));
+                }
+            }
+        }
     }
 
     #[test]
@@ -1504,8 +1891,9 @@ mod tests {
         let contents = Contents { no_start: false, search: true, tasks: 8, tray: 0, chevron: true, mic: true, lang: true, net: true, sound: false, net_speed: true, quick: false, battery: true, clock: true, desktop: true };
         let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
         let lens = lens(w);
-        let thick = THICK + lens.swell();
-        let parts = layout_dock(thick, 1200.0, false, contents, BUTTON_W).moved(0.0, h - thick);
+        let thick = THICK;
+        let mut parts = layout_dock(thick, 1200.0, false, contents, BUTTON_W).moved(0.0, h - thick);
+        magnify(&mut parts, Side::Bottom, 1.0, lens);
         shot::clear(name, w as u32, h as u32, |p| {
             let tasks = vec![
                 app(p, '\u{E8B7}', Rgba(0xEA, 0xB3, 0x08, 0xFF), (true, false), None),
@@ -1538,7 +1926,7 @@ mod tests {
                 desktop: true,
                 desktop_line: true,
             };
-            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, radius: DOCK_RADIUS };
+            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, hover_radius: 4.0, zoom_enabled: true, hovered: None, radius: DOCK_RADIUS };
             paint(p, &parts, RectF { x: 0.0, y: h - thick, w, h: thick }, &scene, &look);
         });
     }
@@ -1549,6 +1937,44 @@ mod tests {
         picture("dock", THICK, |_| Lens::default());
     }
 
+    #[test]
+    #[ignore = "offscreen dock comparison at 150%"]
+    fn picture_dock_wave() {
+        use crate::ui::painter::shot;
+        let theme = Theme { text: Rgba(22, 24, 29, 255), subtext: Rgba(108, 110, 113, 255), ..Theme::default() };
+        let accent = Rgba(22, 122, 142, 255);
+        let scale = 1.5;
+        let icons = 2.2;
+        let w = button_width(icons, 8.0);
+        let pixels = shot::drawn(&shot::device(), (810, 360), scale, (0, 0), Rgba(206, 219, 234, 255), |p| {
+            let mut apps: Vec<_> = (0..9).map(|i| {
+                let colour = [Rgba(42, 136, 228, 255), Rgba(45, 54, 67, 255), Rgba(226, 103, 55, 255), Rgba(32, 146, 117, 255)][i % 4];
+                let glyph = ['\u{E8B7}', '\u{E774}', '\u{E715}', '\u{E8D6}'][i % 4];
+                TaskCell {
+                    icon: Some(shot::app_icon(p, 66, glyph, colour)), large: Some(shot::app_icon(p, 109, glyph, colour)),
+                    running: i % 3 != 0, active: i == 2, badge: None, flashing: false,
+                }
+            }).collect();
+            let full = Lens { gap: 8.0, growth: 0.65, ..Lens::full(30.0 + DOCK_PAD + 4.5 * w) };
+            for (offset, lens) in [(24.0, Lens::default()), (154.0, full)] {
+                apps[1].flashing = true;
+                for (index, count) in [(2, 1), (4, 24), (7, 132)] {
+                    apps[index].badge = super::super::badges::label(count);
+                }
+                p.round_rect(RectF { x: 30.0, y: offset, w: 480.0, h: 76.0 }, 12.0, Rgba(245, 246, 249, 255));
+                let mut parts = layout_dock(76.0, 516.0, false, Contents { no_start: true, tasks: 9, ..Contents::default() }, w).moved(30.0, offset);
+                magnify(&mut parts, Side::Bottom, icons, lens);
+                let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 1.0 / scale, icons, hover_radius: 4.0, zoom_enabled: true, hovered: wave_target(&hits_of(&parts), Side::Bottom, lens), radius: DOCK_RADIUS };
+                for (i, (cell, app)) in parts.tasks.into_iter().zip(&apps).enumerate() {
+                    task(p, cell, i, app, accent, &look);
+                }
+            }
+        });
+        if let Some(dir) = std::env::var_os("NP_SHOTS") {
+            std::fs::write(std::path::Path::new(&dir).join("dock-wave-810x360.raw"), pixels).unwrap();
+        }
+    }
+
     /// The pointer going along the dock: from 0.08 to 0.68 of it.
     #[test]
     #[ignore = "for scripts/film.py"]
@@ -1556,7 +1982,7 @@ mod tests {
         const FRAMES: u32 = 44;
         for i in 0..FRAMES {
             let strength = (i.min(FRAMES - 1 - i) as f32 / 4.0).min(1.0);
-            picture(&format!("film-dock-{i:03}"), THICK + 10.0, |w| Lens { at: w * (0.08 + 0.6 * i as f32 / (FRAMES - 1) as f32), strength, on: true });
+            picture(&format!("film-dock-{i:03}"), THICK + 10.0, |w| Lens { gap: 16.0, growth: 0.55, at: w * (0.08 + 0.6 * i as f32 / (FRAMES - 1) as f32), strength, on: true });
         }
     }
 }

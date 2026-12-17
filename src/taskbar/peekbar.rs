@@ -103,7 +103,7 @@ impl Host {
     pub(super) fn close_peek(&mut self) {
         let Some(p) = self.peek.take() else { return };
         // The dock stayed as it was for them (see `on_bar_left`).
-        let left = self.bars.get(p.bar).is_some_and(|b| !pointer_in(b.rect));
+        let left = self.bars.get(p.bar).is_some_and(|b| !b.pointer_over());
         if left && self.hover.is_none() {
             self.move_lens(p.bar, None);
             self.bars[p.bar].show_hover(None, &self.theme);

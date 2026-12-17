@@ -425,6 +425,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Show desktop"), k!("A thin strip at the end of the dock"), toggle("taskbar", "desktop", |c| c.taskbar.desktop)),
                 row(k!("Line on Show desktop"), k!("Without it, the strip lights up only under the pointer"), toggle("taskbar", "desktop_line", |c| c.taskbar.desktop_line)),
                 row(k!("Icon zoom"), k!("Icons grow under the pointer"), toggle("taskbar", "zoom", |c| c.taskbar.zoom)).apart(),
+                row(k!("Hover magnification"), "", slider("taskbar", "zoom_percent", 110.0, 200.0, 5.0, "%", |c| c.taskbar.zoom_percent.clamp(110.0, 200.0))),
                 row(
                     k!("Animation speed"),
                     k!("How fast the dock moves"),
@@ -440,7 +441,9 @@ pub fn pages() -> Vec<Page> {
                     },
                 ),
                 row(k!("Size"), k!("How thick the dock is"), slider("taskbar", "height", 32.0, 72.0, 2.0, "", |c| c.taskbar.height_dip())),
-                row(k!("Icon size"), k!("How large the app icons are"), slider("taskbar", "icons", 100.0, 150.0, 10.0, "%", |c| c.taskbar.icons.clamp(100.0, 150.0))),
+                row(k!("Icon size"), k!("How large the app icons are"), slider("taskbar", "icons", 100.0, crate::config::TaskbarCfg::MAX_ICON_PERCENT, 10.0, "%", |c| c.taskbar.icon_scale() * 100.0)),
+                row(k!("App spacing"), "", slider("taskbar", "app_spacing", 4.0, 32.0, 1.0, "", |c| c.taskbar.app_spacing_dip())),
+                row(k!("Hover corners"), "", slider("taskbar", "hover_radius", 0.0, 16.0, 1.0, "", |c| c.taskbar.hover_radius_dip())),
                 row(k!("Gap from edge"), k!("Space between an island dock and the screen edge"), slider("taskbar", "gap", 0.0, 24.0, 1.0, "", |c| c.taskbar.gap.clamp(0.0, 24.0))),
             ],
         },
@@ -647,7 +650,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "autohide", "hide", "under", "monitors", "apps", "tray", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "width", "edge", "autohide", "hide", "under", "monitors", "apps", "tray", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "zoom_percent", "speed", "height", "icons", "app_spacing", "hover_radius", "gap"]
         );
     }
 

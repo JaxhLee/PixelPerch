@@ -25,6 +25,7 @@ Always
 Animation speed
 Anime
 App
+App spacing
 Appearance
 Apps listed in the Task Manager tab
 Apps not kept
@@ -193,6 +194,8 @@ Hide in fullscreen
 Hide the dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.
 Hold it down and drag
+Hover corners
+Hover magnification
 How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens

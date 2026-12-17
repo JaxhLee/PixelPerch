@@ -33,6 +33,7 @@ Always	תמיד
 Animation speed	מהירות הנפשה
 Anime	אנימה
 App	יישום
+App spacing	מרווח בין יישומים
 Appearance	מראה
 Apps listed in the Task Manager tab	היישומים שמוצגים בכרטיסיית מנהל המשימות
 Apps not kept	יישומים שלא נשמרים
@@ -201,6 +202,8 @@ Hide in fullscreen	הסתר במסך מלא
 Hide the dock	הסתר את תחנת העגינה
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	מסתיר את שורת המשימות של Windows. לחיצה ימנית על תחנת העגינה מציגה אותה.
 Hold it down and drag	החזק לחוץ וגרור
+Hover corners	עיגול פינות בריחוף
+Hover magnification	הגדלה בריחוף
 How fast the dock moves	באיזו מהירות תחנת העגינה זזה
 How large the app icons are	גודל סמלי היישומים
 How long the pointer rests before it opens	כמה זמן המצביע צריך להישאר לפני שהאי נפתח

@@ -378,8 +378,9 @@ impl Host {
     /// One button per app, for a bar at `scale`.
     pub(super) fn task_cells(&mut self, i: usize) -> Vec<TaskCell> {
         let scale = self.bars[i].monitor.scale;
-        let px = icons::native_icon_px(ICON, scale);
-        let large_px = LARGE_PX.max(icons::native_icon_px(ICON * 2.0, scale));
+        let size = self.cfg.icon_scale();
+        let px = icons::dock_icon_px(ICON * size, scale);
+        let large_px = LARGE_PX.max((ICON * size * (1.0 + self.cfg.zoom_growth()) * scale).round() as i32);
         let active = self.tasks.active();
         let groups = self.bar_groups(i);
         let mut out = Vec::with_capacity(groups.len());
@@ -696,7 +697,7 @@ impl Host {
             .map(|l| MenuItem::item(tr(l.label()).into(), l.glyph(), None, l == DockLine::Update, l.cmd()))
             .collect();
         let b = &self.bars[i];
-        let anchor = geometry::pointer_anchor(b.rect, b.rect.left + x, b.rect.top + y, b.side.is_vertical());
+        let anchor = geometry::pointer_anchor(b.dock().unwrap_or(b.rect), b.rect.left + x, b.rect.top + y, b.side.is_vertical());
         self.toggle_menu(i, MenuOf::Dock, items, Some(anchor), flyout::MENU_W);
     }
 

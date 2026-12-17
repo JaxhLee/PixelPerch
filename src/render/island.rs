@@ -150,16 +150,22 @@ fn fade(c: &windows::UI::Composition::Compositor, pace: f32, to: f32, ms: i64) -
 
 impl IslandVisual {
     pub fn new(dev: &RenderDevice, hwnd: HWND) -> Result<Self> {
-        Self::build(dev, hwnd, true)
+        Self::build(dev, hwnd, true, false)
     }
 
     /// Drawn beneath what Windows itself puts on the window (live previews
     /// of other windows).
     pub fn beneath(dev: &RenderDevice, hwnd: HWND) -> Result<Self> {
-        Self::build(dev, hwnd, false)
+        Self::build(dev, hwnd, false, false)
     }
 
-    fn build(dev: &RenderDevice, hwnd: HWND, topmost: bool) -> Result<Self> {
+    /// Dock content stays in window coordinates above the glass clip.
+    /// The same sprite draws both resting and magnified icons.
+    pub fn dock(dev: &RenderDevice, hwnd: HWND) -> Result<Self> {
+        Self::build(dev, hwnd, true, true)
+    }
+
+    fn build(dev: &RenderDevice, hwnd: HWND, topmost: bool, dock: bool) -> Result<Self> {
         let c = &dev.compositor;
         let interop: ICompositorDesktopInterop = c.cast()?;
         let target = unsafe { interop.CreateDesktopWindowTarget(hwnd, topmost)? };
@@ -194,7 +200,7 @@ impl IslandVisual {
         kids.InsertAtTop(&backdrop)?;
         kids.InsertAtTop(&tint)?;
         kids.InsertAtTop(&hl_layer)?;
-        kids.InsertAtTop(&content)?;
+        if !dock { kids.InsertAtTop(&content)?; }
         let bars = c.CreateContainerVisual()?;
         bars.SetIsVisible(false)?;
         kids.InsertAtTop(&bars)?;
@@ -225,7 +231,11 @@ impl IslandVisual {
         let pin = c.CreateExpressionAnimationWithExpression(&HSTRING::from("anchor.at - island.Offset"))?;
         pin.SetReferenceParameter(&HSTRING::from("island"), &island)?;
         pin.SetReferenceParameter(&HSTRING::from("anchor"), &anchor)?;
-        content.StartAnimation(&HSTRING::from("Offset"), &pin)?;
+        if dock {
+            root.Children()?.InsertAtTop(&content)?;
+        } else {
+            content.StartAnimation(&HSTRING::from("Offset"), &pin)?;
+        }
         hl_layer.StartAnimation(&HSTRING::from("Offset"), &pin)?;
         bar_layer.StartAnimation(&HSTRING::from("Offset"), &pin)?;
 

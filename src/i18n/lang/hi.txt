@@ -28,6 +28,7 @@ Always	हमेशा
 Animation speed	एनिमेशन गति
 Anime	एनीमे
 App	ऐप
+App spacing	ऐप्स के बीच की दूरी
 Appearance	रूप
 Apps listed in the Task Manager tab	कार्य प्रबंधक टैब में दिखने वाले ऐप्स
 Apps on each screen	हर स्क्रीन पर ऐप्स
@@ -177,6 +178,8 @@ Hide in fullscreen	फ़ुल स्क्रीन में छिपाए�
 Hide the dock	डॉक छिपाएँ
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	चालू होने पर Windows का टास्कबार छिपाता है। Windows टास्कबार दिखाएँ के लिए डॉक पर राइट-क्लिक करें।
 Hold it down and drag	दबाए रखें और खींचें
+Hover corners	होवर पर कोनों का गोलाई स्तर
+Hover magnification	होवर पर आवर्धन
 How fast the dock moves	डॉक कितनी तेज़ी से चलता है
 How large the app icons are	ऐप आइकन कितने बड़े हों
 How long the pointer rests before it opens	खुलने से पहले पॉइंटर कितनी देर रुके

@@ -28,6 +28,7 @@ Always	Всегда
 Animation speed	Скорость анимации
 Anime	Аниме
 App	Приложение
+App spacing	Интервал между приложениями
 Appearance	Внешний вид
 Apps listed in the Task Manager tab	Приложения на вкладке «Диспетчер задач»
 Apps on each screen	Приложения на каждом экране
@@ -177,6 +178,8 @@ Hide in fullscreen	Скрывать в полноэкранном режиме
 Hide the dock	Скрывать док
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Скрывает панель задач Windows. Вернуть: правый щелчок по доку › «Показать панель задач Windows».
 Hold it down and drag	Зажмите и перетащите
+Hover corners	Скругление при наведении
+Hover magnification	Увеличение при наведении
 How fast the dock moves	Как быстро движется док
 How large the app icons are	Размер значков приложений
 How long the pointer rests before it opens	Сколько держать указатель до открытия

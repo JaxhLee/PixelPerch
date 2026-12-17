@@ -28,6 +28,7 @@ Always	Toujours
 Animation speed	Vitesse d'animation
 Anime	Anime
 App	Application
+App spacing	Espacement des applications
 Appearance	Apparence
 Apps listed in the Task Manager tab	Applications de l'onglet Gestionnaire des tâches
 Apps on each screen	Applications sur chaque écran
@@ -177,6 +178,8 @@ Hide in fullscreen	Masquer en plein écran
 Hide the dock	Masquer le dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Masque la barre des tâches Windows quand activé. Clic droit sur le dock pour Afficher la barre des tâches Windows.
 Hold it down and drag	Maintenez enfoncé et faites glisser
+Hover corners	Arrondi au survol
+Hover magnification	Grossissement au survol
 How fast the dock moves	Vitesse de déplacement du dock
 How large the app icons are	Taille des icônes d'application
 How long the pointer rests before it opens	Durée de survol avant l'ouverture

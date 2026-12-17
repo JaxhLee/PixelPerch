@@ -583,6 +583,8 @@ pub struct TaskbarCfg {
     pub badges: bool,
     /// Icons grow under the pointer.
     pub zoom: bool,
+    /// Hover size as a percentage of the resting icon.
+    pub zoom_percent: f32,
     /// How fast it moves.
     pub speed: BarSpeed,
     /// A thin strip at the end that shows the desktop.
@@ -619,8 +621,12 @@ pub struct TaskbarCfg {
     pub height: f32,
     /// Gap between the dock and the screen edge in DIPs (0..=24).
     pub gap: f32,
-    /// The app icons' size in percent (100..=150).
+    /// The app icons' size in percent (100..=250).
     pub icons: f32,
+    /// Space between resting app icons, in DIPs.
+    pub app_spacing: f32,
+    /// Corners of hovered and active dock buttons (DIP).
+    pub hover_radius: f32,
     /// Pinned apps: paths or `shell:AppsFolder\<id>`. Absent until imported
     /// once from Windows' own pins.
     pub pinned: Option<Vec<String>>,
@@ -646,6 +652,7 @@ impl Default for TaskbarCfg {
             tray: BarMonitors::Primary,
             badges: true,
             zoom: true,
+            zoom_percent: 155.0,
             speed: BarSpeed::Normal,
             desktop: false,
             desktop_line: true,
@@ -665,6 +672,8 @@ impl Default for TaskbarCfg {
             height: 48.0,
             gap: 8.0,
             icons: 100.0,
+            app_spacing: 12.0,
+            hover_radius: 4.0,
             pinned: None,
             windows_pins: None,
             tray_order: Vec::new(),
@@ -687,9 +696,23 @@ impl TaskbarCfg {
         self.height.clamp(32.0, 72.0)
     }
 
-    /// How much larger than usual the app icons are drawn (1..=1.5).
+    pub fn app_spacing_dip(&self) -> f32 {
+        self.app_spacing.clamp(4.0, 32.0)
+    }
+
+    pub fn zoom_growth(&self) -> f32 {
+        (self.zoom_percent.clamp(110.0, 200.0) - 100.0) / 100.0
+    }
+
+    pub fn hover_radius_dip(&self) -> f32 {
+        self.hover_radius.clamp(0.0, 16.0)
+    }
+
+    pub const MAX_ICON_PERCENT: f32 = 250.0;
+
+    /// How much larger than usual the app icons are drawn (1..=2.5).
     pub fn icon_scale(&self) -> f32 {
-        self.icons.clamp(100.0, 150.0) / 100.0
+        self.icons.clamp(100.0, Self::MAX_ICON_PERCENT) / 100.0
     }
 
     /// The space between the dock and its edge: none for a notch.
@@ -1069,6 +1092,33 @@ speed = \"quick\"
         assert_eq!((QuickButton::Always.shows(true), QuickButton::Never.shows(false)), (true, false));
         let always = parse("[taskbar]\nquick = \"always\"\n").unwrap().taskbar;
         assert_eq!(always.quick, QuickButton::Always);
+    }
+
+    #[test]
+    fn dock_spacing_is_independent_of_icon_size() {
+        assert_eq!(TaskbarCfg::default().app_spacing_dip(), 12.0);
+        for (value, gap) in [(0, 4.0), (8, 8.0), (60, 32.0)] {
+            let cfg = parse(&format!("[taskbar]\nicons = 180\napp_spacing = {value}")).unwrap();
+            assert_eq!(cfg.taskbar.app_spacing_dip(), gap);
+        }
+    }
+
+    #[test]
+    fn dock_zoom_is_relative_to_the_resting_icon() {
+        assert_eq!(TaskbarCfg::default().zoom_growth(), 0.55);
+        for (value, growth) in [(0, 0.1), (135, 0.35), (200, 1.0), (500, 1.0)] {
+            let cfg = parse(&format!("[taskbar]\nicons = 130\nzoom_percent = {value}")).unwrap();
+            assert_eq!(cfg.taskbar.zoom_growth(), growth);
+        }
+    }
+
+    #[test]
+    fn dock_corners_do_not_depend_on_icon_size() {
+        assert_eq!(TaskbarCfg::default().hover_radius_dip(), 4.0);
+        for (setting, radius) in [(-1, 0.0), (0, 0.0), (6, 6.0), (90, 16.0)] {
+            let c = parse(&format!("[taskbar]\nicons = 250\nhover_radius = {setting}")).unwrap();
+            assert_eq!(c.taskbar.hover_radius_dip(), radius);
+        }
     }
 
     #[test]

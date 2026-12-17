@@ -194,11 +194,11 @@ impl Host {
     fn in_use(&self, i: usize) -> bool {
         let b = &self.bars[i];
         let out = b.hiding.place() == Place::Out;
-        (out && pointer_in(b.rect))
+        (out && b.pointer_over())
             || (b.hiding.watching() && pointer_in(b.strip()))
             || self.flyout.as_ref().is_some_and(|f| f.bar == i)
             || self.peek.as_ref().is_some_and(|p| p.bar == i)
-            || (out && menu_against(b.rect, b.monitor.rect))
+            || (out && menu_against(b.dock().unwrap_or(b.rect), b.monitor.rect))
     }
 
     fn apply_hiding(&mut self, i: usize, next: Hiding) {
