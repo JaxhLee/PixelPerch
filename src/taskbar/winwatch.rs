@@ -300,6 +300,18 @@ pub fn minimize(h: isize) {
     }
 }
 
+/// Use the caption button's command. A custom frame can handle it before
+/// DefWindowProc translates it to WM_CLOSE. Never terminate the process.
+pub fn request_close(h: isize) -> windows::core::Result<()> {
+    use windows::Win32::UI::WindowsAndMessaging::{SC_CLOSE, WM_SYSCOMMAND};
+    let hwnd = HWND(h as *mut _);
+    if hwnd.is_invalid() { return Err(windows::core::Error::from_hresult(windows::Win32::Foundation::E_INVALIDARG)); }
+    unsafe {
+        PostMessageW(Some(hwnd), WM_SYSCOMMAND, WPARAM(SC_CLOSE as usize), LPARAM(0))
+            .or_else(|_| PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)))
+    }
+}
+
 /// Asks a window to close, as its own close button would.
 pub fn close(h: isize) {
     unsafe {

@@ -30,6 +30,8 @@ pub(super) struct TrayView {
     /// On the dock, and under "^", in the order apps added them.
     pub shown: Vec<Icon>,
     pub more: Vec<Icon>,
+    pub feishu: super::badges::FeishuHint,
+    feishu_art: Option<(isize, bool)>,
     /// An app is using the microphone: what Windows says about it.
     pub mic_use: Option<String>,
     /// Windows' choices, read again when the set of icons changes.
@@ -106,6 +108,21 @@ impl Host {
         };
         let all = t.snapshot();
         let view = &mut self.tray_view;
+        // Tray updates are event driven. Decode only when the artwork changes.
+        view.feishu = super::badges::FeishuHint::None;
+        if let Some(icon) = all.iter().find(|i| super::badges::is_feishu(&i.exe)) {
+            let red = icon.icon.as_ref().is_some_and(|art| {
+                let h = art.handle();
+                let key = h.0 as isize;
+                if let Some((old, red)) = view.feishu_art && old == key { return red; }
+                let red = icons::hicon_pixels(h, 24).is_ok_and(|px| super::badges::red_corner(&px));
+                view.feishu_art = Some((key, red));
+                red
+            });
+            view.feishu = super::badges::FeishuHint::from_tray(&icon.tip, red);
+        } else {
+            view.feishu_art = None;
+        }
         let ids: Vec<TrayId> = all.iter().map(|i| i.id).collect();
         if ids != view.ids {
             view.settings = settings::read_settings();

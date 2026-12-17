@@ -28,6 +28,7 @@ Always	Siempre
 Animation speed	Velocidad de animación
 Anime	Anime
 App	Aplicación
+App spacing	Espacio entre aplicaciones
 Appearance	Apariencia
 Apps listed in the Task Manager tab	Aplicaciones de la pestaña Administrador de tareas
 Apps on each screen	Aplicaciones en cada pantalla
@@ -36,6 +37,7 @@ Area	Área
 Auto	Automático
 Auto-hide	Ocultar automáticamente
 Background	Fondo
+Badge style	Estilo de insignia
 Battery opens	La batería abre
 Behaviour	Comportamiento
 Black	Negro
@@ -46,6 +48,8 @@ Bluetooth is off	Bluetooth está desactivado
 Bottom	Inferior
 Brightness	Brillo
 Built-in screen	Pantalla integrada
+Number	Número
+Red dot	Punto rojo
 Screen {}	Pantalla {}
 Brightness can't be changed on this screen	No se puede cambiar el brillo de esta pantalla
 Busy	Ocupado
@@ -177,11 +181,13 @@ Hide in fullscreen	Ocultar en pantalla completa
 Hide the dock	Ocultar el dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Oculta la barra de tareas de Windows mientras está activado. Haz clic derecho en el dock para Mostrar barra de tareas de Windows.
 Hold it down and drag	Mantén pulsado y arrastra
+Hover corners	Esquinas al pasar el cursor
+Hover magnification	Ampliación al pasar el cursor
 How fast the dock moves	Lo rápido que se mueve el dock
 How large the app icons are	El tamaño de los iconos de las aplicaciones
 How long the pointer rests before it opens	Cuánto tiempo descansa el puntero antes de abrirse
 How long volume, caps lock… popups stay	Cuánto duran los avisos de volumen, Bloq Mayús…
-How quickly the island opens and closes	Lo rápido que se abre y se cierra la isla
+How quickly the island and taskbar appear	Velocidad de la isla y la barra de tareas
 How thick the dock is	El grosor del dock
 How thick the line is over maximised windows	El grosor de la línea sobre ventanas maximizadas
 Icon size	Tamaño de iconos
@@ -457,7 +463,10 @@ Task Manager	Administrador de tareas
 Task Manager order	Orden del Administrador de tareas
 Task Manager rows	Filas del Administrador de tareas
 Taskbar	Barra de tareas
+Taskbar hide animation	Ocultar barra de tareas
+Taskbar hide delay	Espera antes de ocultar la barra
 Taskbar settings	Configuración de la barra de tareas
+Taskbar show animation	Mostrar barra de tareas
 Tasks	Tareas
 Temperature	Temperatura
 Text	Texto
@@ -540,6 +549,7 @@ Updated	Actualizado
 Updates	Actualizaciones
 Updates come from the Microsoft Store	Las actualizaciones llegan desde Microsoft Store
 Use PixelPerch's taskbar	Usar la barra de tareas de PixelPerch
+Use Windows Quick Settings	Usar los ajustes rápidos de Windows
 VPN	VPN
 Version {}	Versión {}
 Violet	Violeta

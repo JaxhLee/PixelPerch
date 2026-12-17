@@ -87,6 +87,16 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
 
 `src/taskbar/`. A thread-local `Host` on the UI thread owns a `Bar` per screen.
 
+- **Tray menu**: offer the other taskbar. Save the explicit destination
+  and leave preview mode when the user chooses to switch.
+- **Quick settings**: `[taskbar] quick_windows` selects Windows Quick
+  Settings for the Quick button only. Battery and Sound still use `battery`.
+- **Behaviour**: `[taskbar] show_ms` and `hide_ms` set the slide and fade
+  together (0–1000 ms each, default 200). Zero skips the transition.
+  `hide_delay_ms` is the separate wait after mouse leave (0–2000 ms,
+  default 100). Re-entry cancels it. The idle timer covers missed events.
+  Fullscreen hiding stays immediate. A slide id keeps stale animation
+  completions from tucking a bar that has reopened.
 - **Speed** (`[taskbar] speed`): `IslandVisual::set_pace` scales its springs
   and fades; the bars get it from the config, popups from the thread-local
   `taskbar::pace()`, the zoom from `Lens::step(pace)`.
@@ -99,7 +109,8 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   it likes, so a hook (`Keeper`) hides it at once; it must end before `restore`.
 - **Calling a tucked dock** (`tuck.rs`, `hide.rs`): its window is then a strip of
   2 px, at the bottom along the whole edge. The time runs from the first touch,
-  never from the last move.
+  never from the last move. Once shown, the whole gap to the screen edge
+  keeps it open. This check does not expand the 2 px trigger or take clicks.
 - **Space for maximised windows** (`workarea.rs`): set without announcing it.
   Explorer puts its own value back whenever it hears of a change, and the two
   would argue for ever.
@@ -117,6 +128,10 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   is skipped so the rest of the menu stays usable. Tall menus drop lines from
   the longest non-Tasks list first (Tasks last) to fit the screen
   (`flyout::fit_jump_sections`).
+- **Secondary screens**: with `tray = "primary"`, keep only the clock
+  after the apps. The clock switch is independent of tray placement.
+- **Tray hover**: `bar::tray_highlight` follows dock thickness with 4 DIP
+  on either side, preserving the space between buttons.
 - **Tray icons** (`tray/`): our own `Shell_TrayWnd` window gets them first and
   passes everything on to Windows' taskbar. Icons of programs run as
   administrator never reach us, nor do those added while Windows' taskbar is in
@@ -142,12 +157,43 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   Messages that come then are queued (`Deferred`). Keep to that pattern, or it
   panics, and a panic ends the app (`panic = "abort"`).
 - **Pins** are imported from Windows once, then kept in the config.
+  In `apps = "screen"` mode only the primary dock keeps idle pins. A pin
+  on another dock needs a window there. Use the filtered button index for
+  hit tests, previews and minimise targets, and the original pin for edits.
 - **Grouping** (`matches_pin`): when a pin and a window both name an app id, the
   id alone decides, as on Windows; else the program does. A browser's profiles
   each name their own, so each gets a button, with the icon, name and command
   its window gives Windows (`relaunch.rs`).
 - `[taskbar] preview = true` draws the dock over Windows' taskbar without
   hiding it. Use that to look at changes.
+- **Icon size** (100–250%): app icons are 20–50 DIP. The chosen dock height
+  is a minimum. Resting icons snap to whole pixels on each screen. The
+  running indicator sits just inside the outer edge of the button. Hover
+  and active backgrounds share `[taskbar] hover_radius` (0–16 DIP, default 4).
+- **App spacing**: `[taskbar] app_spacing` (4–32 DIP, default 12). Nearby
+  buttons lend space to the magnified icon while keeping their order.
+  Only apps with an unread badge get a hover background. Shell flash
+  requests always light the button, independently of badges. During zoom,
+  draw the hover background in the content layer with the
+  icon. The indicator stays on the dock. Only static buttons use the
+  clipped hover layer.
+- **Unread badges**: `badges` enables them. `badge_style` selects `count`
+  (default, capped at 99+) or `dot` without changing notification state.
+  Count height follows the resting icon size (16–24 DIP) and stays stable
+  while the icon grows. Keep the label inside its own button.
+- **Window previews**: after a short dwell on a card, show its live DWM
+  thumbnail on a temporary non-activating window. Within one group keep
+  the picture over gaps and switch directly on entry. Drop it on leave or
+  click. Never raise or move the source on hover. A matched press and
+  release on X posts SC_CLOSE. Do not terminate the process.
+- **Magnification**: `bar::magnify` moves shared button edges around the
+  pointer and lifts nearby icons away from the screen edge. Drawing and
+  hit testing share those cells. The tray and overflow stay put.
+  `[taskbar] zoom_percent` is 110–200% of the resting icon (default 155%).
+  The glass stays at its resting height. The window reserves headroom before
+  showing, and one content sprite stays above the glass clip throughout.
+  Hover must never move the window. Only the raised icons, highlights and badges
+  extend the window region beyond the glass.
 - **Icons on hover**: some apps ship another drawing for large sizes
   (DBeaver). The zoom takes the largest size with the dock icon's outline,
   else that icon made larger (`icons::zoom_pixels`); `audit_icon_sizes_match`
@@ -174,6 +220,14 @@ There is **one exe with several jobs** (`src/setup/mod.rs`):
 
 Installing is per user: no administrator, an entry in `HKCU\...\Uninstall`, a
 Start menu shortcut, and the Run entry the app itself writes at its start.
+
+**Updating an installed desktop build locally.** Back up the installed
+program and its data, then run the newly built exe with `--update "<installed
+directory>"`. Never copy a raw Cargo binary over the installed exe: the
+build carries the SetupApp manifest. The updater calls `identity::belonging`
+to write Personal before restarting. If notifications are registered, verify
+that Windows reports the running process in the PixelPerch.Personal package.
+A registered package alone does not establish process identity.
 
 **Package identity** (`setup/identity.rs`). Reading notifications needs one. A
 small signed package (`package\pixelperch.msix`) with an "external location"

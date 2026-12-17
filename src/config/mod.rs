@@ -558,6 +558,15 @@ pub enum BarShape {
     Island,
 }
 
+/// How the dock shows unread Windows notifications.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum BadgeStyle {
+    #[default]
+    Count,
+    Dot,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TaskbarCfg {
@@ -581,8 +590,16 @@ pub struct TaskbarCfg {
     pub tray: BarMonitors,
     /// Unread notifications counted on the app icons.
     pub badges: bool,
+    pub badge_style: BadgeStyle,
     /// Icons grow under the pointer.
     pub zoom: bool,
+    /// Hover size as a percentage of the resting icon.
+    pub zoom_percent: f32,
+    /// Slide and fade together, independently of the spring speed.
+    pub show_ms: u32,
+    pub hide_ms: u32,
+    /// Time outside the dock before the hide animation starts.
+    pub hide_delay_ms: u32,
     /// How fast it moves.
     pub speed: BarSpeed,
     /// A thin strip at the end that shows the desktop.
@@ -601,6 +618,8 @@ pub struct TaskbarCfg {
     pub sound: bool,
     /// The quick settings button; a click does what the battery's does.
     pub quick: QuickButton,
+    /// The Quick button can open Win+A independently of the battery.
+    pub quick_windows: bool,
     /// What a click on the battery opens.
     pub battery: BatteryOpens,
     /// The keyboard language, when there is more than one (#21).
@@ -619,8 +638,12 @@ pub struct TaskbarCfg {
     pub height: f32,
     /// Gap between the dock and the screen edge in DIPs (0..=24).
     pub gap: f32,
-    /// The app icons' size in percent (100..=150).
+    /// The app icons' size in percent (100..=250).
     pub icons: f32,
+    /// Space between resting app icons, in DIPs.
+    pub app_spacing: f32,
+    /// Corners of hovered and active dock buttons (DIP).
+    pub hover_radius: f32,
     /// Pinned apps: paths or `shell:AppsFolder\<id>`. Absent until imported
     /// once from Windows' own pins.
     pub pinned: Option<Vec<String>>,
@@ -645,7 +668,12 @@ impl Default for TaskbarCfg {
             apps: BarApps::All,
             tray: BarMonitors::Primary,
             badges: true,
+            badge_style: BadgeStyle::Count,
             zoom: true,
+            zoom_percent: 155.0,
+            show_ms: 200,
+            hide_ms: 200,
+            hide_delay_ms: 100,
             speed: BarSpeed::Normal,
             desktop: false,
             desktop_line: true,
@@ -655,6 +683,7 @@ impl Default for TaskbarCfg {
             net_speed: false,
             sound: true,
             quick: QuickButton::Auto,
+            quick_windows: false,
             battery: BatteryOpens::Island,
             language: true,
             start_logo: StartLogo::Accent,
@@ -665,6 +694,8 @@ impl Default for TaskbarCfg {
             height: 48.0,
             gap: 8.0,
             icons: 100.0,
+            app_spacing: 12.0,
+            hover_radius: 4.0,
             pinned: None,
             windows_pins: None,
             tray_order: Vec::new(),
@@ -687,9 +718,29 @@ impl TaskbarCfg {
         self.height.clamp(32.0, 72.0)
     }
 
-    /// How much larger than usual the app icons are drawn (1..=1.5).
+    pub fn show_duration(&self) -> u32 { self.show_ms.min(1000) }
+
+    pub fn hide_delay(&self) -> u32 { self.hide_delay_ms.min(2000) }
+
+    pub fn hide_duration(&self) -> u32 { self.hide_ms.min(1000) }
+
+    pub fn app_spacing_dip(&self) -> f32 {
+        self.app_spacing.clamp(4.0, 32.0)
+    }
+
+    pub fn zoom_growth(&self) -> f32 {
+        (self.zoom_percent.clamp(110.0, 200.0) - 100.0) / 100.0
+    }
+
+    pub fn hover_radius_dip(&self) -> f32 {
+        self.hover_radius.clamp(0.0, 16.0)
+    }
+
+    pub const MAX_ICON_PERCENT: f32 = 250.0;
+
+    /// How much larger than usual the app icons are drawn (1..=2.5).
     pub fn icon_scale(&self) -> f32 {
-        self.icons.clamp(100.0, 150.0) / 100.0
+        self.icons.clamp(100.0, Self::MAX_ICON_PERCENT) / 100.0
     }
 
     /// The space between the dock and its edge: none for a notch.
@@ -1069,6 +1120,62 @@ speed = \"quick\"
         assert_eq!((QuickButton::Always.shows(true), QuickButton::Never.shows(false)), (true, false));
         let always = parse("[taskbar]\nquick = \"always\"\n").unwrap().taskbar;
         assert_eq!(always.quick, QuickButton::Always);
+    }
+
+    #[test]
+    fn dock_hide_delay_is_separate_from_the_animation() {
+        assert_eq!(TaskbarCfg::default().hide_delay(), 100);
+        for (value, delay) in [(0, 0), (80, 80), (3000, 2000)] {
+            let c = parse(&format!("[taskbar]\nhide_delay_ms = {value}\nhide_ms = 60")).unwrap();
+            assert_eq!((c.taskbar.hide_delay(), c.taskbar.hide_duration()), (delay, 60));
+        }
+    }
+
+    #[test]
+    fn dock_animation_times_are_independent_and_allow_instant_changes() {
+        let cfg = TaskbarCfg::default();
+        assert_eq!((cfg.show_duration(), cfg.hide_duration()), (200, 200));
+        for (show, hide) in [(0, 100), (330, 0), (900, 2000)] {
+            let cfg = parse(&format!("[taskbar]\nshow_ms = {show}\nhide_ms = {hide}")).unwrap();
+            assert_eq!((cfg.taskbar.show_duration(), cfg.taskbar.hide_duration()), (show, hide.min(1000)));
+        }
+    }
+
+    #[test]
+    fn dock_badge_style_preserves_the_existing_switch() {
+        let old = parse("[taskbar]\nbadges = true").unwrap().taskbar;
+        assert!(old.badges);
+        assert_eq!(old.badge_style, BadgeStyle::Count);
+        let off = parse("[taskbar]\nbadges = false\nbadge_style = 'dot'").unwrap().taskbar;
+        assert!(!off.badges);
+        assert_eq!(off.badge_style, BadgeStyle::Dot);
+    }
+
+    #[test]
+    fn dock_spacing_is_independent_of_icon_size() {
+        assert_eq!(TaskbarCfg::default().app_spacing_dip(), 12.0);
+        for (value, gap) in [(0, 4.0), (8, 8.0), (60, 32.0)] {
+            let cfg = parse(&format!("[taskbar]\nicons = 180\napp_spacing = {value}")).unwrap();
+            assert_eq!(cfg.taskbar.app_spacing_dip(), gap);
+        }
+    }
+
+    #[test]
+    fn dock_zoom_is_relative_to_the_resting_icon() {
+        assert_eq!(TaskbarCfg::default().zoom_growth(), 0.55);
+        for (value, growth) in [(0, 0.1), (135, 0.35), (200, 1.0), (500, 1.0)] {
+            let cfg = parse(&format!("[taskbar]\nicons = 130\nzoom_percent = {value}")).unwrap();
+            assert_eq!(cfg.taskbar.zoom_growth(), growth);
+        }
+    }
+
+    #[test]
+    fn dock_corners_do_not_depend_on_icon_size() {
+        assert_eq!(TaskbarCfg::default().hover_radius_dip(), 4.0);
+        for (setting, radius) in [(-1, 0.0), (0, 0.0), (6, 6.0), (90, 16.0)] {
+            let c = parse(&format!("[taskbar]\nicons = 250\nhover_radius = {setting}")).unwrap();
+            assert_eq!(c.taskbar.hover_radius_dip(), radius);
+        }
     }
 
     #[test]

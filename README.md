@@ -220,7 +220,8 @@ desktop with a cable, is grey and comes last.
 
 ![The dock](docs/pictures/dock.png)
 
-Off at first. Switch it on in **Settings, Taskbar**, and it takes the place of
+Off at first. Right-click PixelPerch’s tray icon and choose **Use PixelPerch's
+taskbar**, or turn it on in **Settings, Taskbar**. It takes the place of
 Windows' taskbar:
 
 - your pinned apps, running apps, and live previews of their windows
@@ -230,6 +231,34 @@ Windows' taskbar:
 - at the bottom, top, left or right, on one screen or all
 - hanging from the edge like the island, or floating
 - hidden while a window is maximised, always, or never
+
+When each dock shows only its own screen’s apps, the main screen keeps
+all pinned shortcuts. Other screens show an app only while it has a window
+there, including minimised windows. With **Tray icons** set to **Main screen**,
+only the clock and date follow the apps on other screens. Choose **Every
+screen** to show the system controls there too.
+
+In **Settings, Taskbar**, **Icon size** sets the resting size. With **Icon zoom**
+on, **Hover magnification** scales icons to 110–200% of that size (default
+155%). Icons rise above the glass while the dock stays the same height.
+**App spacing** sets the gap between icons (4–32 DIP, default 12). With zoom
+on, only icons with unread badges get a growing highlight. The running indicator stays below.
+Under **Unread badges**, choose **Number** or **Red dot** for unread
+Windows notifications. A window requesting attention still lights up even
+without a count. For Feishu, an explicit unread count in the tray takes
+priority. A flash or a red mark on its tray icon can show a dot when no
+number is available. Rest over a
+thumbnail to preview its window without changing keyboard focus. Click to
+switch to it, or click the X to ask the app to close that window.
+
+Under **Quick settings button**, turn on **Use Windows Quick Settings**
+to open the Windows panel (Win+A) from that button. The battery and sound
+buttons keep their existing behaviour.
+
+In **Settings, Behaviour**, set the show and hide animation times separately.
+Both default to 200 ms. Set either to zero to skip that animation.
+**Taskbar hide delay** sets the wait after the pointer leaves (0–2000 ms,
+default 100 ms). Set it to zero to start hiding immediately.
 
 Drag apps to reorder them. Drop a file on an app to open it there.
 Right-click the Start button for Windows' quick links menu (as Win+X), and an

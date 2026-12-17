@@ -27,6 +27,7 @@ Always	Luôn luôn
 Animation speed	Tốc độ hoạt ảnh
 Anime	Anime
 App	Ứng dụng
+App spacing	Khoảng cách ứng dụng
 Appearance	Giao diện
 Apps listed in the Task Manager tab	Ứng dụng hiển thị trong tab Trình quản lý tác vụ
 Apps on each screen	Ứng dụng trên mỗi màn hình
@@ -35,6 +36,7 @@ Area	Vùng
 Auto	Tự động
 Auto-hide	Tự động ẩn
 Background	Nền
+Badge style	Kiểu huy hiệu
 Battery opens	Nhấp vào pin để mở
 Behaviour	Hành vi
 Black	Đen
@@ -45,6 +47,8 @@ Bluetooth is off	Bluetooth đang tắt
 Bottom	Dưới
 Brightness	Độ sáng
 Built-in screen	Màn hình tích hợp
+Number	Số
+Red dot	Chấm đỏ
 Screen {}	Màn hình {}
 Brightness can't be changed on this screen	Không thể đổi độ sáng trên màn hình này
 Busy	Bận
@@ -178,11 +182,13 @@ Hide in fullscreen	Ẩn khi toàn màn hình
 Hide the dock	Ẩn dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Ẩn thanh tác vụ của Windows khi bật. Nhấp chuột phải vào dock để chọn Hiện thanh tác vụ Windows.
 Hold it down and drag	Giữ và kéo
+Hover corners	Bo góc khi di chuột
+Hover magnification	Mức phóng to khi di chuột
 How fast the dock moves	Tốc độ di chuyển của dock
 How large the app icons are	Kích thước biểu tượng ứng dụng
 How long the pointer rests before it opens	Thời gian con trỏ dừng trước khi mở
 How long volume, caps lock… popups stay	Thời gian hiện các popup âm lượng, caps lock…
-How quickly the island opens and closes	Tốc độ island mở và đóng
+How quickly the island and taskbar appear	Tốc độ hiển thị đảo và thanh tác vụ
 How thick the dock is	Độ dày của dock
 How thick the line is over maximised windows	Độ dày của đường kẻ trên các cửa sổ phóng to
 Icon size	Kích thước biểu tượng
@@ -459,7 +465,10 @@ Task Manager	Trình quản lý tác vụ
 Task Manager order	Thứ tự Trình quản lý tác vụ
 Task Manager rows	Số hàng Trình quản lý tác vụ
 Taskbar	Thanh tác vụ
+Taskbar hide animation	Hiệu ứng ẩn thanh tác vụ
+Taskbar hide delay	Độ trễ ẩn thanh tác vụ
 Taskbar settings	Cài đặt thanh tác vụ
+Taskbar show animation	Hiệu ứng hiện thanh tác vụ
 Tasks	Tác vụ
 Temperature	Nhiệt độ
 Text	Văn bản
@@ -546,6 +555,7 @@ Updated	Đã cập nhật
 Updates	Cập nhật
 Updates come from the Microsoft Store	Bản cập nhật đến từ Microsoft Store
 Use PixelPerch's taskbar	Dùng thanh tác vụ của PixelPerch
+Use Windows Quick Settings	Dùng cài đặt nhanh của Windows
 VPN	VPN
 Version {}	Phiên bản {}
 Violet	Tím

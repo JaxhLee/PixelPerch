@@ -28,6 +28,7 @@ Always	हमेशा
 Animation speed	एनिमेशन गति
 Anime	एनीमे
 App	ऐप
+App spacing	ऐप्स के बीच की दूरी
 Appearance	रूप
 Apps listed in the Task Manager tab	कार्य प्रबंधक टैब में दिखने वाले ऐप्स
 Apps on each screen	हर स्क्रीन पर ऐप्स
@@ -36,6 +37,7 @@ Area	क्षेत्र
 Auto	स्वतः
 Auto-hide	स्वतः छिपाएँ
 Background	पृष्ठभूमि
+Badge style	बैज शैली
 Battery opens	बैटरी क्लिक पर खुले
 Behaviour	व्यवहार
 Black	काला
@@ -46,6 +48,8 @@ Bluetooth is off	Bluetooth बंद है
 Bottom	नीचे
 Brightness	चमक
 Built-in screen	बिल्ट-इन स्क्रीन
+Number	संख्या
+Red dot	लाल बिंदु
 Screen {}	स्क्रीन {}
 Brightness can't be changed on this screen	इस स्क्रीन पर चमक नहीं बदली जा सकती
 Busy	व्यस्त
@@ -177,11 +181,13 @@ Hide in fullscreen	फ़ुल स्क्रीन में छिपाए�
 Hide the dock	डॉक छिपाएँ
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	चालू होने पर Windows का टास्कबार छिपाता है। Windows टास्कबार दिखाएँ के लिए डॉक पर राइट-क्लिक करें।
 Hold it down and drag	दबाए रखें और खींचें
+Hover corners	होवर पर कोनों का गोलाई स्तर
+Hover magnification	होवर पर आवर्धन
 How fast the dock moves	डॉक कितनी तेज़ी से चलता है
 How large the app icons are	ऐप आइकन कितने बड़े हों
 How long the pointer rests before it opens	खुलने से पहले पॉइंटर कितनी देर रुके
 How long volume, caps lock… popups stay	वॉल्यूम, Caps Lock… पॉपअप कितनी देर दिखें
-How quickly the island opens and closes	आइलैंड कितनी जल्दी खुलता और बंद होता है
+How quickly the island and taskbar appear	आइलैंड और टास्कबार की गति
 How thick the dock is	डॉक कितना मोटा हो
 How thick the line is over maximised windows	अधिकतम विंडो पर लाइन कितनी मोटी हो
 Icon size	आइकन का आकार
@@ -457,7 +463,10 @@ Task Manager	कार्य प्रबंधक
 Task Manager order	कार्य प्रबंधक क्रम
 Task Manager rows	कार्य प्रबंधक पंक्तियाँ
 Taskbar	टास्कबार
+Taskbar hide animation	टास्कबार छिपाने का समय
+Taskbar hide delay	टास्कबार छिपाने से पहले देरी
 Taskbar settings	टास्कबार सेटिंग्स
+Taskbar show animation	टास्कबार दिखाने का समय
 Tasks	कार्य
 Temperature	तापमान
 Text	टेक्स्ट
@@ -540,6 +549,7 @@ Updated	अपडेट हो गया
 Updates	अपडेट
 Updates come from the Microsoft Store	अपडेट Microsoft Store से आते हैं
 Use PixelPerch's taskbar	PixelPerch का टास्कबार उपयोग करें
+Use Windows Quick Settings	Windows की त्वरित सेटिंग का उपयोग करें
 VPN	VPN
 Version {}	संस्करण {}
 Violet	बैंगनी

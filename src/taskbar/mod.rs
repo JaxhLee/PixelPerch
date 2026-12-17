@@ -164,7 +164,7 @@ enum Deferred {
     Shutdown,
     Clock,
     /// A dock's resize animation ended (its raw HWND).
-    AnimDone(isize),
+    AnimDone(isize, usize),
     /// Windows reported a battery or power source change.
     Battery,
     /// The microphone was muted or unmuted, or is another one now.
@@ -180,6 +180,7 @@ enum Deferred {
     Shell(usize, isize),
     /// A window was cloaked or uncloaked.
     Window(isize),
+    PeekClick(isize, u32, isize),
     /// A flyout asked to close (its raw HWND).
     Close(isize),
     /// An app added, changed or removed a tray icon.
@@ -357,12 +358,19 @@ fn run(job: Deferred) {
         Deferred::Displays => slot.iter_mut().for_each(Host::on_displays_changed),
         Deferred::Shutdown => drop(slot.take()),
         Deferred::Clock => slot.iter_mut().for_each(Host::tick),
-        Deferred::AnimDone(key) => slot.iter_mut().for_each(|h| h.on_anim_done(key)),
+        Deferred::AnimDone(key, slide) => slot.iter_mut().for_each(|h| h.on_anim_done(key, slide)),
         Deferred::Battery => slot.iter_mut().for_each(Host::refresh_battery),
         Deferred::Mic => slot.iter_mut().for_each(Host::refresh_mic),
         Deferred::Sound(now) => slot.iter_mut().for_each(|h| h.refresh_sound(now)),
         Deferred::Shell(code, lp) => slot.iter_mut().for_each(|h| h.on_shell(code, lp)),
         Deferred::Window(w) => slot.iter_mut().for_each(|h| h.on_window(w)),
+        Deferred::PeekClick(w, msg, lp) => {
+            if let Some(h) = slot.as_mut()
+                && h.peek.as_ref().is_some_and(|p| p.hwnd.0 as isize == w)
+            {
+                h.on_peek(msg, LPARAM(lp));
+            }
+        }
         Deferred::Close(w) => slot.iter_mut().for_each(|h| h.on_close(w)),
         Deferred::Tray => slot.iter_mut().for_each(Host::on_tray_changed),
         Deferred::Explorer => slot.iter_mut().for_each(Host::check_explorer),
@@ -384,10 +392,22 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
         && Some(h.mode) == want
         && same_bars(&h.cfg, &cfg.taskbar)
     {
+        if h.cfg.apps != cfg.taskbar.apps {
+            h.close_peek();
+            h.close_flyout();
+            h.hover = None;
+        }
         let pins_changed = h.cfg.pinned != cfg.taskbar.pinned;
         h.cfg = cfg.taskbar.clone();
         PACE.with(|p| p.set(h.cfg.speed.pace()));
-        h.bars.iter_mut().for_each(|b| b.visual.set_pace(h.cfg.speed.pace()));
+        for b in &mut h.bars {
+            b.visual.set_pace(h.cfg.speed.pace());
+            b.hover_radius = h.cfg.hover_radius_dip();
+            b.zoom_enabled = h.cfg.zoom;
+            if !h.cfg.zoom { b.lens = lens::Lens::default(); }
+            b.lens.growth = h.cfg.zoom_growth();
+            b.lens.gap = h.cfg.app_spacing_dip();
+        }
         if pins_changed {
             h.load_pins();
         }
@@ -467,7 +487,7 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             return Some(LRESULT(0));
         }
         if msg == WM_APP_ANIM_DONE {
-            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::AnimDone(hwnd.0 as isize)));
+            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::AnimDone(hwnd.0 as isize, wp.0)));
             return Some(LRESULT(0));
         }
         if msg == WM_POWERBROADCAST && wp.0 as u32 == PBT_POWERSETTINGCHANGE {
@@ -624,15 +644,16 @@ impl Host {
     fn place_tray(&self) {
         let primary = self.bars.iter().find(|b| b.monitor.primary).or(self.bars.first());
         if let (Some(t), Some(b)) = (&self.tray, primary) {
-            t.set_frame(b.rect);
+            t.set_frame(b.dock().unwrap_or(b.rect));
         }
     }
 
     fn on_tray_changed(&mut self) {
         let was = self.mic_button();
+        let feishu = self.tray_view.feishu;
         self.refresh_tray();
         self.refresh_overflow();
-        if self.mic_button() != was {
+        if self.mic_button() != was || self.tray_view.feishu != feishu {
             // On every screen's dock.
             return self.redraw_all();
         }
@@ -785,7 +806,7 @@ impl Host {
             chevron,
             desktop: self.cfg.desktop,
             desktop_line: self.cfg.desktop_line,
-        }
+        }.with_tray(self.bar_has_tray(i))
     }
 
     /// Draws dock `i`; one that is tucked away is drawn when it comes out.
@@ -1055,41 +1076,37 @@ impl Host {
             return;
         }
         let next = match at {
-            Some(px) if self.cfg.zoom => lens::Lens { at: px as f32 / b.monitor.scale, on: true, ..b.lens },
+            Some(px) if self.cfg.zoom => lens::Lens { growth: self.cfg.zoom_growth(), at: px as f32 / b.monitor.scale, on: true, ..b.lens },
             _ => lens::Lens { on: false, ..b.lens },
         };
         if next == b.lens {
             return;
         }
-        let turned = next.on != b.lens.on;
+        if next.on && !b.lens.on {
+            track_leave(b.hwnd, TME_LEAVE);
+        }
         b.lens = next;
-        if turned {
-            unsafe {
-                SetTimer(Some(b.hwnd), TIMER_LENS, lens::FRAME_MS, None);
-            }
-            // Come in over a gap between buttons, no part armed the leave
-            // message: without it the dock stayed swollen against the
-            // windows above it (#37) and kept a stale highlight.
-            if next.on {
-                track_leave(b.hwnd, TME_LEAVE);
-            }
-        } else if next.step(self.cfg.speed.pace()).is_none() {
-            // Still coming in, the timer paints it.
-            self.bars[i].repaint(&self.dev, &self.text, &self.theme);
+        // Coalesce high-rate pointer events without restarting a pending timer.
+        if !b.lens_pending {
+            b.lens_pending = true;
+            unsafe { SetTimer(Some(b.hwnd), TIMER_LENS, lens::FRAME_MS, None); }
         }
     }
 
     fn on_lens_timer(&mut self, i: usize) {
-        let out = self.bars[i].hiding.place() == Place::Out;
-        match self.bars[i].lens.step(self.cfg.speed.pace()).filter(|_| out) {
-            Some(l) => {
-                self.bars[i].lens = l;
-                self.bars[i].draw_lens(&self.dev, &self.text, &self.theme);
+        let b = &mut self.bars[i];
+        let pending = std::mem::take(&mut b.lens_pending);
+        if b.hiding.place() == Place::Out {
+            let step = b.lens.step(self.cfg.speed.pace());
+            if let Some(next) = step {
+                b.lens = next;
             }
-            None => unsafe {
-                let _ = KillTimer(Some(self.bars[i].hwnd), TIMER_LENS);
-            },
+            if pending || step.is_some() {
+                b.draw_lens(&self.dev, &self.text, &self.theme);
+            }
+            if step.is_some() { return; }
         }
+        unsafe { let _ = KillTimer(Some(b.hwnd), TIMER_LENS); }
     }
 
     /// Runs `f` on the task list and redraws when a button changed (a title
@@ -1171,9 +1188,9 @@ impl Host {
     }
 
     /// The window follows a dock that finished shrinking.
-    fn on_anim_done(&mut self, key: isize) {
+    fn on_anim_done(&mut self, key: isize, slide: usize) {
         let Some(i) = self.bars.iter().position(|b| b.hwnd.0 as isize == key) else { return };
-        match self.bars[i].finish_shrink() {
+        match self.bars[i].finish_shrink(slide) {
             Ok(true) => self.redraw(i),
             Ok(false) => {}
             Err(e) => log::debug(&format!("taskbar resize failed: {e}")),
@@ -1257,10 +1274,12 @@ impl Host {
             }
             WM_MOUSEMOVE => {
                 let (x, y) = point(lp);
+                self.bars[i].hiding.cancel_hide();
                 // Whatever the pointer is over, its leaving is heard (a part
                 // also asks for the hover; this leaves that be).
                 track_leave(self.bars[i].hwnd, TME_LEAVE);
-                self.move_lens(i, Some(if self.side.is_vertical() { y } else { x }));
+                let over_app = matches!(self.bars[i].hit(x, y), Some(BarHit::Start | BarHit::Search | BarHit::Task(_)));
+                self.move_lens(i, over_app.then_some(if self.side.is_vertical() { y } else { x }));
                 if wp.0 & MK_LBUTTON.0 as usize == 0 {
                     self.press = None;
                 } else if self.on_drag(i, x, y) {
@@ -1268,7 +1287,10 @@ impl Host {
                 }
                 self.set_hover(i, self.bars[i].hit(x, y));
             }
-            WM_MOUSELEAVE => self.on_bar_left(i),
+            WM_MOUSELEAVE => {
+                self.on_bar_left(i);
+                self.on_away_timer(i);
+            }
             WM_MOUSEHOVER => self.on_bar_hover(i),
             WM_LBUTTONDBLCLK => {
                 let (x, y) = point(lp);
@@ -1290,7 +1312,7 @@ impl Host {
                     Some(BarHit::Lang) => self.lang_menu(i),
                     Some(BarHit::Net) => self.toggle_speed(i),
                     Some(BarHit::Search) if self.search_was_open => winwatch::close_search(),
-                    Some(h) => click(h, &self.tx, self.cfg.battery, self.quick_was_open),
+                    Some(h) => click(h, &self.tx, &self.cfg, self.quick_was_open),
                     None => {}
                 }
             }
@@ -1317,7 +1339,7 @@ impl Host {
             }
             WM_TIMER if wp.0 == TIMER_CLOCK => self.tick(),
             WM_TIMER if wp.0 == TIMER_FADE => self.drop_faded(),
-            WM_APP_ANIM_DONE => self.on_anim_done(hwnd.0 as isize),
+            WM_APP_ANIM_DONE => self.on_anim_done(hwnd.0 as isize, wp.0),
             WM_APP_TASKS => self.on_window(wp.0 as isize),
             WM_POWERBROADCAST if wp.0 as u32 == PBT_POWERSETTINGCHANGE => self.refresh_battery(),
 
@@ -1385,7 +1407,15 @@ fn shown_lang(on: bool) -> Option<lang::LangLabel> {
     lang::worth_showing(on, lang::layouts()).then(lang::current).flatten()
 }
 
-fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: bool) {
+fn controls_target(h: BarHit, cfg: &TaskbarCfg) -> BatteryOpens {
+    match h {
+        BarHit::Quick if cfg.quick_windows => BatteryOpens::Windows,
+        BarHit::Quick => BatteryOpens::Island,
+        _ => cfg.battery,
+    }
+}
+
+fn click(h: BarHit, tx: &EventSender, cfg: &TaskbarCfg, quick_was_open: bool) {
     let win = VK_LWIN.0;
     match h {
         BarHit::Start => send_keys(&[win]),
@@ -1393,7 +1423,7 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
-        BarHit::Battery | BarHit::Quick | BarHit::Sound => match battery {
+        BarHit::Battery | BarHit::Quick | BarHit::Sound => match controls_target(h, cfg) {
             BatteryOpens::Island => tx.send(AppEvent::OpenControls),
             BatteryOpens::Windows => quick::toggle(quick_was_open),
         },
@@ -1432,6 +1462,18 @@ impl Drop for Host {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quick_settings_can_use_windows_independently_of_battery_and_sound() {
+        for battery in [BatteryOpens::Island, BatteryOpens::Windows] {
+            for quick_windows in [false, true] {
+                let cfg = TaskbarCfg { battery, quick_windows, ..TaskbarCfg::default() };
+                assert_eq!(controls_target(BarHit::Quick, &cfg), if quick_windows { BatteryOpens::Windows } else { BatteryOpens::Island });
+                assert_eq!(controls_target(BarHit::Battery, &cfg), battery);
+                assert_eq!(controls_target(BarHit::Sound, &cfg), battery);
+            }
+        }
+    }
 
     /// A preview dock goes from edge to edge in every shape (#108). A crash
     /// ends the test run. Run: cargo test live_the_dock_changes_edges -- --ignored

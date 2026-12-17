@@ -120,7 +120,7 @@ fn set_icon(hwnd: isize) -> Option<usize> {
 }
 
 /// An icon's pixels, `px` square (PBGRA).
-fn hicon_pixels(icon: HICON, px: i32) -> Result<Vec<u8>> {
+pub(super) fn hicon_pixels(icon: HICON, px: i32) -> Result<Vec<u8>> {
     let side = px.max(1) as u32;
     unsafe {
         let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
@@ -224,6 +224,14 @@ pub fn native_icon_px(dip: f32, scale: f32) -> i32 {
     let want = dip * scale;
     let off = |s: i32| (s as f32 - want).abs();
     STOCK_PX.into_iter().min_by(|a, b| off(*a).total_cmp(&off(*b)).then(b.cmp(a))).unwrap_or(24)
+}
+
+/// Keep a stock icon when it costs at most one pixel. A distant stock
+/// size would make several steps of the size slider look the same.
+pub fn dock_icon_px(dip: f32, scale: f32) -> i32 {
+    let exact = (dip * scale).round() as i32;
+    let native = native_icon_px(dip, scale);
+    if (native - exact).abs() <= 1 { native } else { exact }
 }
 
 /// BGRA pixels with their colour multiplied by their alpha. The shell hands
@@ -509,6 +517,13 @@ mod tests {
         assert!(retry_due(0, Duration::from_millis(WINDOW_RETRY_MS)));
         assert!(!retry_due(0, Duration::from_millis(WINDOW_RETRY_MS - 1)));
         assert!(!retry_due(WINDOW_TRIES, Duration::from_secs(60)), "then it gives up");
+    }
+
+    #[test]
+    fn dock_icons_use_native_pixels_without_losing_large_sizes() {
+        assert_eq!(dock_icon_px(26.0, 1.5), 40);
+        assert_eq!(dock_icon_px(26.0, 1.0), 26);
+        assert_eq!(dock_icon_px(50.0, 2.0), 100);
     }
 
     #[test]

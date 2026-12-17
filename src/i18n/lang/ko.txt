@@ -28,6 +28,7 @@ Always	항상
 Animation speed	애니메이션 속도
 Anime	애니
 App	앱
+App spacing	앱 간격
 Appearance	외관
 Apps listed in the Task Manager tab	작업 관리자 탭에 표시되는 앱
 Apps on each screen	화면별 앱
@@ -36,6 +37,7 @@ Area	영역
 Auto	자동
 Auto-hide	자동 숨기기
 Background	배경
+Badge style	배지 스타일
 Battery opens	배터리 클릭 시
 Behaviour	동작
 Black	검정
@@ -46,6 +48,8 @@ Bluetooth is off	Bluetooth가 꺼져 있음
 Bottom	아래쪽
 Brightness	밝기
 Built-in screen	내장 화면
+Number	숫자
+Red dot	빨간 점
 Screen {}	화면 {}
 Brightness can't be changed on this screen	이 화면에서는 밝기를 변경할 수 없습니다
 Busy	바쁨
@@ -177,11 +181,13 @@ Hide in fullscreen	전체 화면에서 숨기기
 Hide the dock	독 숨기기
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	켜져 있는 동안 Windows 작업 표시줄을 숨깁니다. 독을 마우스 오른쪽 단추로 클릭해 Windows 작업 표시줄 표시를 선택하세요.
 Hold it down and drag	누른 채로 끌어 놓으세요
+Hover corners	마우스를 올릴 때 모서리 반경
+Hover magnification	마우스를 올릴 때 확대 비율
 How fast the dock moves	독이 움직이는 속도
 How large the app icons are	앱 아이콘 크기
 How long the pointer rests before it opens	열리기 전 포인터를 올려 둘 시간
 How long volume, caps lock… popups stay	볼륨, Caps Lock… 팝업이 표시되는 시간
-How quickly the island opens and closes	아일랜드가 열리고 닫히는 속도
+How quickly the island and taskbar appear	아일랜드와 작업 표시줄의 표시 속도
 How thick the dock is	독 두께
 How thick the line is over maximised windows	최대화된 창 위에 표시되는 선의 두께
 Icon size	아이콘 크기
@@ -457,7 +463,10 @@ Task Manager	작업 관리자
 Task Manager order	작업 관리자 정렬
 Task Manager rows	작업 관리자 행 수
 Taskbar	작업 표시줄
+Taskbar hide animation	작업 표시줄 숨김 애니메이션
+Taskbar hide delay	작업 표시줄 숨김 지연
 Taskbar settings	작업 표시줄 설정
+Taskbar show animation	작업 표시줄 표시 애니메이션
 Tasks	작업
 Temperature	온도
 Text	텍스트
@@ -540,6 +549,7 @@ Updated	업데이트됨
 Updates	업데이트
 Updates come from the Microsoft Store	업데이트는 Microsoft Store에서 제공됩니다
 Use PixelPerch's taskbar	PixelPerch 작업 표시줄 사용
+Use Windows Quick Settings	Windows 빠른 설정 사용
 VPN	VPN
 Version {}	버전 {}
 Violet	바이올렛

@@ -70,16 +70,14 @@ pub fn cover_of(windows: &[Seen], screen: RectI, dock: RectI, mode: BarHide, gam
     }
 }
 
-/// How many looks in a row must find the pointer away before the dock goes.
-const AWAY_LOOKS: u32 = 2;
-
 /// One dock's hiding.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct Hiding {
     cover: Cover,
     /// Brought out over the window by the pointer.
     called: bool,
-    away: u32,
+    /// First unoccupied instant, in monotonic milliseconds.
+    away_since: Option<u64>,
     /// Start or Search is open: the dock is out with it, as Windows' own
     /// taskbar is, even over a game.
     panel: bool,
@@ -110,7 +108,7 @@ impl Hiding {
         if cover == self.cover {
             return self;
         }
-        Hiding { cover, called: cover == Cover::Window && busy, away: 0, ..self }
+        Hiding { cover, called: cover == Cover::Window && busy, away_since: None, ..self }
     }
 
     /// Start or Search opened or closed. Closing it with the pointer on the
@@ -120,19 +118,47 @@ impl Hiding {
             return self;
         }
         let called = if open { self.called } else { self.cover == Cover::Window && busy };
-        Hiding { panel: open, called, away: 0, ..self }
+        Hiding { panel: open, called, away_since: None, ..self }
     }
 
     /// The pointer pushed against the edge.
     pub fn call(self) -> Hiding {
-        Hiding { called: self.cover == Cover::Window, away: 0, ..self }
+        Hiding { called: self.cover == Cover::Window, away_since: None, ..self }
     }
 
-    /// A look at the pointer while the dock is out over a window.
-    pub fn look(self, busy: bool) -> Hiding {
-        let away = if busy { 0 } else { self.away + 1 };
-        Hiding { away, called: self.called && away < AWAY_LOOKS, ..self }
+    pub fn cancel_hide(&mut self) {
+        self.away_since = None;
     }
+
+    /// A timer already queued when the pointer came back must not hide
+    /// the dock early. Measure elapsed time from the most recent exit.
+    pub fn look(mut self, busy: bool, now: u64, delay: u32) -> (Self, Option<u32>) {
+        if !self.watching() || busy {
+            self.cancel_hide();
+            return (self, None);
+        }
+        let since = *self.away_since.get_or_insert(now);
+        let left = u64::from(delay).saturating_sub(now.saturating_sub(since));
+        if left == 0 {
+            self.called = false;
+            self.cancel_hide();
+            return (self, None);
+        }
+        (self, Some(left as u32))
+    }
+}
+
+/// Once open, keep the dock out across the entire gap to its calling
+/// edge. Use actual screen pixels, including rounding at fractional DPI.
+/// This strip is only for pointer checks, never a window or a click target.
+pub fn keep_open_strip(dock: RectI, screen: RectI, minimum: i32, side: Side) -> RectI {
+    let gap = match side {
+        Side::Bottom => screen.bottom - dock.bottom,
+        Side::Top => dock.top - screen.top,
+        Side::Left => dock.left - screen.left,
+        Side::Right => screen.right - dock.right,
+    };
+    strip_rect(dock, screen, minimum.max(gap), side)
 }
 
 /// The strip of a tucked dock's window (physical px): `t` thick, against the
@@ -238,14 +264,73 @@ mod tests {
         assert_eq!((h.place(), h.watching()), (Place::Tucked, false));
         let h = h.call();
         assert_eq!((h.place(), h.watching()), (Place::Out, true));
-        // One look away, back on it, then away for good.
-        let h = h.look(false).look(true).look(false);
+        let (h, wait) = h.look(false, 100, 100);
+        assert_eq!(wait, Some(100));
+        let (h, _) = h.look(true, 170, 100);
+        let (h, wait) = h.look(false, 180, 100);
+        assert_eq!(wait, Some(100));
+        let (h, wait) = h.look(false, 200, 100);
+        assert_eq!(wait, Some(80));
         assert_eq!(h.place(), Place::Out);
-        let h = h.look(false);
+        let (h, _) = h.look(false, 280, 100);
         assert_eq!((h.place(), h.watching()), (Place::Tucked, false));
         // The window goes: the dock is simply out.
         let h = h.call().set_cover(Cover::Clear, false);
         assert_eq!((h.place(), h.watching()), (Place::Out, false));
+    }
+
+    #[test]
+    fn crossing_the_bottom_gap_never_hides_an_open_dock_even_at_zero_delay() {
+        let out = Hiding::default().set_cover(Cover::Window, false).call();
+        for (screen, gap) in [
+            (RectI { left: -2560, top: 0, right: 0, bottom: 1440 }, 6),
+            (RectI { left: 2560, top: -154, right: 6400, bottom: 2006 }, 9),
+        ] {
+            let dock = RectI { left: screen.left + 400, top: screen.bottom - gap - 99, right: screen.right - 400, bottom: screen.bottom - gap };
+            let strip = keep_open_strip(dock, screen, 2, Side::Bottom);
+            let called = strip_rect(dock, screen, 2, Side::Bottom);
+            assert_eq!(called.height(), 2);
+            assert!(!called.contains(dock.left, dock.bottom));
+            for x in [screen.left, dock.left, dock.right, screen.right - 1] {
+                for y in dock.bottom..screen.bottom {
+                    assert_eq!(out.look(strip.contains(x, y), 100, 0).0.place(), Place::Out);
+                }
+            }
+            for (x, y) in [(screen.left - 1, dock.bottom), (screen.right, dock.bottom), (dock.left, screen.bottom), (screen.left, dock.bottom - 1)] {
+                assert_eq!(out.look(strip.contains(x, y), 100, 0).0.place(), Place::Tucked);
+            }
+        }
+    }
+
+    #[test]
+    fn the_gap_respects_side_dock_ends_and_flush_docks_keep_their_edge() {
+        let left = RectI { left: 8, right: 58, ..DOCK };
+        let right = RectI { left: 1862, right: 1912, ..DOCK };
+        let top = RectI { left: 500, top: 8, right: 1000, bottom: 58 };
+        assert_eq!(keep_open_strip(left, SCREEN, 2, Side::Left), RectI { left: 0, right: 8, ..left });
+        assert_eq!(keep_open_strip(right, SCREEN, 2, Side::Right), RectI { left: 1912, right: 1920, ..right });
+        assert_eq!(keep_open_strip(top, SCREEN, 2, Side::Top), RectI { top: 0, bottom: 8, ..top });
+        assert_eq!(keep_open_strip(DOCK, SCREEN, 2, Side::Left), strip_rect(DOCK, SCREEN, 2, Side::Left));
+    }
+
+    #[test]
+    fn zero_delay_hides_on_leave_but_never_over_a_menu_or_preview() {
+        let h = Hiding::default().set_cover(Cover::Window, true);
+        assert_eq!(h.look(true, 100, 0), (h, None));
+        assert_eq!(h.look(false, 100, 0).0.place(), Place::Tucked);
+        for covered in [Hiding::default(), h.set_panel(true, true), h.set_cover(Cover::Fullscreen, false)] {
+            assert_eq!(covered.look(false, 100, 0), (covered, None));
+        }
+    }
+
+    #[test]
+    fn a_long_deadline_is_cancelled_even_by_a_brief_return() {
+        let h = Hiding::default().set_cover(Cover::Window, true);
+        let (mut h, _) = h.look(false, 0, 2000);
+        h.cancel_hide();
+        let (h, _) = h.look(false, 1999, 2000);
+        assert_eq!(h.look(false, 2000, 2000).1, Some(1999));
+        assert_eq!(h.look(false, 3999, 2000).0.place(), Place::Tucked);
     }
 
     #[test]

@@ -28,6 +28,7 @@ Always	始终
 Animation speed	动画速度
 Anime	动漫
 App	应用
+App spacing	应用间距
 Appearance	外观
 Apps listed in the Task Manager tab	任务管理器标签页中显示的应用数
 Apps on each screen	每个屏幕上的应用
@@ -36,6 +37,7 @@ Area	区域
 Auto	自动
 Auto-hide	自动隐藏
 Background	背景
+Badge style	未读徽章样式
 Battery opens	单击电池时打开
 Behaviour	行为
 Black	黑色
@@ -46,6 +48,8 @@ Bluetooth is off	蓝牙已关闭
 Bottom	底部
 Brightness	亮度
 Built-in screen	内置屏幕
+Number	数字
+Red dot	红点
 Screen {}	屏幕 {}
 Brightness can't be changed on this screen	无法更改此屏幕的亮度
 Busy	忙碌
@@ -177,11 +181,13 @@ Hide in fullscreen	全屏时隐藏
 Hide the dock	隐藏程序坞
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	开启后会隐藏 Windows 任务栏。右键单击程序坞可选择“显示 Windows 任务栏”。
 Hold it down and drag	按住并拖动
+Hover corners	悬停圆角
+Hover magnification	悬停放大倍数
 How fast the dock moves	程序坞的移动速度
 How large the app icons are	应用图标的大小
 How long the pointer rests before it opens	指针停留多久后打开
 How long volume, caps lock… popups stay	音量、大写锁定等弹窗的显示时长
-How quickly the island opens and closes	灵动岛打开和关闭的速度
+How quickly the island and taskbar appear	灵动岛和任务栏的显示与隐藏速度
 How thick the dock is	程序坞的粗细
 How thick the line is over maximised windows	窗口最大化时细线的粗细
 Icon size	图标大小
@@ -457,7 +463,10 @@ Task Manager	任务管理器
 Task Manager order	任务管理器排序
 Task Manager rows	任务管理器行数
 Taskbar	任务栏
+Taskbar hide animation	任务栏隐藏动画时长
+Taskbar hide delay	鼠标移出任务栏后隐藏延迟
 Taskbar settings	任务栏设置
+Taskbar show animation	任务栏显示动画时长
 Tasks	任务
 Temperature	温度
 Text	文本
@@ -540,6 +549,7 @@ Updated	已更新
 Updates	更新
 Updates come from the Microsoft Store	更新来自 Microsoft Store
 Use PixelPerch's taskbar	使用 PixelPerch 的任务栏
+Use Windows Quick Settings	使用 Windows 原生快速设置
 VPN	VPN
 Version {}	版本 {}
 Violet	紫罗兰

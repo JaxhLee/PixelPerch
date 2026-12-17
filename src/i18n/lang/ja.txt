@@ -28,6 +28,7 @@ Always	常に
 Animation speed	アニメーションの速度
 Anime	アニメ
 App	アプリ
+App spacing	アプリの間隔
 Appearance	外観
 Apps listed in the Task Manager tab	タスク マネージャー タブに表示するアプリの数
 Apps on each screen	各画面のアプリ
@@ -36,6 +37,7 @@ Area	範囲
 Auto	自動
 Auto-hide	自動的に隠す
 Background	背景
+Badge style	バッジのスタイル
 Battery opens	バッテリーのクリックで開く
 Behaviour	動作
 Black	ブラック
@@ -46,6 +48,8 @@ Bluetooth is off	Bluetooth はオフです
 Bottom	下
 Brightness	明るさ
 Built-in screen	内蔵ディスプレイ
+Number	数字
+Red dot	赤い点
 Screen {}	ディスプレイ {}
 Brightness can't be changed on this screen	この画面では明るさを変更できません
 Busy	予定あり
@@ -177,11 +181,13 @@ Hide in fullscreen	全画面表示で隠す
 Hide the dock	ドックを隠す
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	オンの間は Windows のタスクバーを隠します。ドックを右クリックすると [Windows タスクバーを表示] を選べます。
 Hold it down and drag	押したままドラッグ
+Hover corners	ホバー時の角の丸み
+Hover magnification	ホバー時の拡大率
 How fast the dock moves	ドックが動く速さ
 How large the app icons are	アプリ アイコンの大きさ
 How long the pointer rests before it opens	開くまでポインターを置いておく時間
 How long volume, caps lock… popups stay	音量や Caps Lock などのポップアップの表示時間
-How quickly the island opens and closes	アイランドが開閉する速さ
+How quickly the island and taskbar appear	アイランドとタスクバーの表示速度
 How thick the dock is	ドックの太さ
 How thick the line is over maximised windows	最大化ウィンドウ上での線の太さ
 Icon size	アイコンのサイズ
@@ -457,7 +463,10 @@ Task Manager	タスク マネージャー
 Task Manager order	タスク マネージャーの並び順
 Task Manager rows	タスク マネージャーの行数
 Taskbar	タスクバー
+Taskbar hide animation	タスクバーの非表示アニメーション
+Taskbar hide delay	タスクバーを隠すまでの待ち時間
 Taskbar settings	タスクバーの設定
+Taskbar show animation	タスクバーの表示アニメーション
 Tasks	タスク
 Temperature	温度
 Text	テキスト
@@ -540,6 +549,7 @@ Updated	更新しました
 Updates	更新
 Updates come from the Microsoft Store	更新は Microsoft Store から配信されます
 Use PixelPerch's taskbar	PixelPerch のタスクバーを使う
+Use Windows Quick Settings	Windows のクイック設定を使う
 VPN	VPN
 Version {}	バージョン {}
 Violet	バイオレット

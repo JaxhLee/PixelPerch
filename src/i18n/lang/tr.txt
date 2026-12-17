@@ -29,6 +29,7 @@ Always	Her zaman
 Animation speed	Animasyon hızı
 Anime	Anime
 App	Uygulama
+App spacing	Uygulama aralığı
 Appearance	Görünüm
 Apps listed in the Task Manager tab	Görev Yöneticisi sekmesinde listelenen uygulamalar
 Apps on each screen	Her ekrandaki uygulamalar
@@ -37,6 +38,7 @@ Area	Alan
 Auto	Otomatik
 Auto-hide	Otomatik gizle
 Background	Arka plan
+Badge style	Rozet stili
 Battery opens	Pil simgesi şunu açar
 Behaviour	Davranış
 Black	Siyah
@@ -47,6 +49,8 @@ Bluetooth is off	Bluetooth kapalı
 Bottom	Alt
 Brightness	Parlaklık
 Built-in screen	Dahili ekran
+Number	Sayı
+Red dot	Kırmızı nokta
 Screen {}	Ekran {}
 Brightness can't be changed on this screen	Bu ekranda parlaklık değiştirilemez
 Busy	Meşgul
@@ -185,11 +189,13 @@ Hide in fullscreen	Tam ekranda gizle
 Hide the dock	Dock'u gizle
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Açıkken Windows görev çubuğunu gizler. Geri getirmek için dock’a sağ tıklayıp “Windows görev çubuğunu göster”i seçin.
 Hold it down and drag	Basılı tutup sürükleyin
+Hover corners	Üzerine gelince köşe yuvarlaklığı
+Hover magnification	Üzerine gelince büyütme oranı
 How fast the dock moves	Dock'un ne kadar hızlı hareket ettiği
 How large the app icons are	Uygulama simgelerinin boyutu
 How long the pointer rests before it opens	Açılmadan önce işaretçinin ne kadar bekleyeceği
 How long volume, caps lock… popups stay	Ses düzeyi, Caps Lock… açılır pencerelerinin ekranda kalma süresi
-How quickly the island opens and closes	Adanın ne kadar hızlı açılıp kapandığı
+How quickly the island and taskbar appear	Ada ve görev çubuğunun görünme hızı
 How thick the dock is	Dock'un kalınlığı
 How thick the line is over maximised windows	Ekranı kaplayan pencerelerin üstündeki çizginin kalınlığı
 Icon size	Simge boyutu
@@ -479,7 +485,10 @@ Task Manager	Görev Yöneticisi
 Task Manager order	Görev Yöneticisi sırası
 Task Manager rows	Görev Yöneticisi satırları
 Taskbar	Görev çubuğu
+Taskbar hide animation	Görev çubuğu gizleme süresi
+Taskbar hide delay	Görev çubuğunu gizleme gecikmesi
 Taskbar settings	Görev çubuğu ayarları
+Taskbar show animation	Görev çubuğu gösterme süresi
 Tasks	Görevler
 Temperature	Sıcaklık
 Text	Metin
@@ -567,6 +576,7 @@ Updated	Güncellendi
 Updates	Güncellemeler
 Updates come from the Microsoft Store	Güncellemeler Microsoft Store'dan gelir
 Use PixelPerch's taskbar	PixelPerch görev çubuğunu kullan
+Use Windows Quick Settings	Windows hızlı ayarlarını kullan
 VPN	VPN
 Version {}	Sürüm {}
 Violet	Mor

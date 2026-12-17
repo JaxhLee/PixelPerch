@@ -28,6 +28,7 @@ Always	Immer
 Animation speed	Animationstempo
 Anime	Anime
 App	App
+App spacing	App-Abstand
 Appearance	Darstellung
 Apps listed in the Task Manager tab	Apps im Tab „Task-Manager“
 Apps on each screen	Apps auf jedem Bildschirm
@@ -36,6 +37,7 @@ Area	Bereich
 Auto	Auto
 Auto-hide	Automatisch ausblenden
 Background	Hintergrund
+Badge style	Abzeichenstil
 Battery opens	Akku öffnet
 Behaviour	Verhalten
 Black	Schwarz
@@ -46,6 +48,8 @@ Bluetooth is off	Bluetooth ist aus
 Bottom	Unten
 Brightness	Helligkeit
 Built-in screen	Integrierter Bildschirm
+Number	Zahl
+Red dot	Roter Punkt
 Screen {}	Bildschirm {}
 Brightness can't be changed on this screen	Helligkeit ist auf diesem Bildschirm nicht änderbar
 Busy	Gebucht
@@ -177,11 +181,13 @@ Hide in fullscreen	Im Vollbild ausblenden
 Hide the dock	Dock ausblenden
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Blendet die Windows-Taskleiste aus, solange aktiv. Rechtsklick auf das Dock für „Windows-Taskleiste anzeigen“.
 Hold it down and drag	Gedrückt halten und ziehen
+Hover corners	Ecken beim Überfahren
+Hover magnification	Vergrößerung beim Überfahren
 How fast the dock moves	Wie schnell sich das Dock bewegt
 How large the app icons are	Größe der App-Symbole
 How long the pointer rests before it opens	Verweildauer des Zeigers vor dem Öffnen
 How long volume, caps lock… popups stay	Anzeigedauer der Popups (Lautstärke, Feststelltaste…)
-How quickly the island opens and closes	Wie schnell die Insel öffnet und schließt
+How quickly the island and taskbar appear	Tempo von Insel und Taskleiste
 How thick the dock is	Dicke des Docks
 How thick the line is over maximised windows	Dicke der Linie über maximierten Fenstern
 Icon size	Symbolgröße
@@ -457,7 +463,10 @@ Task Manager	Task-Manager
 Task Manager order	Task-Manager-Reihenfolge
 Task Manager rows	Task-Manager-Zeilen
 Taskbar	Taskleiste
+Taskbar hide animation	Taskleiste ausblenden
+Taskbar hide delay	Verzögerung beim Ausblenden
 Taskbar settings	Taskleisteneinstellungen
+Taskbar show animation	Taskleiste einblenden
 Tasks	Aufgaben
 Temperature	Temperatur
 Text	Text
@@ -540,6 +549,7 @@ Updated	Aktualisiert
 Updates	Updates
 Updates come from the Microsoft Store	Updates kommen aus dem Microsoft Store
 Use PixelPerch's taskbar	Taskleiste von PixelPerch verwenden
+Use Windows Quick Settings	Windows-Schnelleinstellungen verwenden
 VPN	VPN
 Version {}	Version {}
 Violet	Violett

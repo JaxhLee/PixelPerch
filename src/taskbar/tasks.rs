@@ -354,16 +354,19 @@ impl TaskList {
             g.flashing = g.windows.iter().any(|h| self.flashing.contains(h));
         }
     }
-}
 
-/// `groups` as the dock of one screen shows them: only windows `here`, and
-/// only apps pinned or with such a window.
-pub fn on_screen(groups: &[Group], here: impl Fn(isize) -> bool) -> Vec<Group> {
-    groups
-        .iter()
-        .map(|g| Group { windows: g.windows.iter().copied().filter(|w| here(*w)).collect(), ..g.clone() })
-        .filter(|g| g.pin.is_some() || !g.windows.is_empty())
-        .collect()
+    /// Only the main dock keeps launchers without local windows. Keep the
+    /// original pin index on running apps for menus and drag ordering.
+    pub fn on_screen(&self, primary: bool, here: impl Fn(isize) -> bool) -> Vec<Group> {
+        self.groups.iter().filter_map(|g| {
+            let windows: Vec<_> = g.windows.iter().copied().filter(|w| here(*w)).collect();
+            if windows.is_empty() && !(primary && g.pin.is_some()) {
+                return None;
+            }
+            let flashing = g.flashing && windows.iter().any(|h| self.flashing.contains(h));
+            Some(Group { key: g.key.clone(), pin: g.pin, windows, flashing })
+        }).collect()
+    }
 }
 
 /// What Win and a digit does with an app already running: the next of its
@@ -637,11 +640,41 @@ mod tests {
     }
 
     #[test]
-    fn a_screens_dock_shows_its_own_windows_and_every_pin() {
-        let g = |key: &str, pin, windows: &[isize]| Group { key: key.into(), pin, windows: windows.to_vec(), flashing: false };
-        let all = [g("p", Some(0), &[1]), g("a", None, &[2, 3]), g("b", None, &[4])];
-        let here = on_screen(&all, |w| w == 3);
-        assert_eq!(here, vec![g("p", Some(0), &[]), g("a", None, &[3])]);
+    fn only_the_primary_screen_keeps_pins_without_local_windows() {
+        let mut t = TaskList::new();
+        t.set_pins(vec![pin_exe("idle.exe"), pin_exe("chat.exe")]);
+        t.upsert(w(1, "chat.exe", None));
+        t.upsert(w(2, "editor.exe", None));
+        t.upsert(w(3, "editor.exe", None));
+        let primary = t.on_screen(true, |h| h == 2);
+        assert_eq!(primary.len(), 3);
+        assert!(primary[0].windows.is_empty() && primary[1].windows.is_empty());
+        assert_eq!(primary[2].windows, [2]);
+        let secondary = t.on_screen(false, |h| h != 2);
+        assert_eq!(secondary.len(), 2);
+        assert_eq!(secondary[0].pin, Some(1));
+        assert_eq!(secondary[0].windows, [1]);
+        assert_eq!(secondary[1].windows, [3]);
+        assert!(t.on_screen(false, |_| false).is_empty());
+        assert_eq!(t.groups().len(), 3);
+        assert_eq!(t.groups()[2].windows, [2, 3]);
+    }
+
+    #[test]
+    fn moving_or_closing_the_last_local_window_removes_only_the_secondary_button() {
+        let mut t = TaskList::new();
+        t.set_pins(vec![pin_exe("app.exe")]);
+        t.upsert(w(1, "app.exe", None));
+        t.upsert(w(2, "app.exe", None));
+        t.flash(2);
+        assert!(t.on_screen(false, |h| h == 2)[0].flashing);
+        assert!(!t.on_screen(true, |h| h == 1)[0].flashing);
+        assert!(t.on_screen(false, |_| false).is_empty());
+        t.remove(2);
+        assert!(t.on_screen(false, |h| h == 2).is_empty());
+        t.remove(1);
+        assert_eq!(t.on_screen(true, |_| false)[0].pin, Some(0));
+        assert!(t.on_screen(false, |_| true).is_empty());
     }
 
     #[test]

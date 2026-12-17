@@ -1879,14 +1879,22 @@ impl App {
             },
             TrayCommand::Quit => self.quit(),
             TrayCommand::Update => self.install_update(),
-            TrayCommand::ShowWindowsTaskbar => match crate::settings::edit::save_key("taskbar", "enabled", "false") {
-                // Act at once; the config watcher's reload then finds nothing to change.
-                Ok(cfg) => taskbar::sync(&cfg, &self.dev, &self.tx),
-                Err(e) => {
-                    log::debug(&format!("taskbar off failed: {e}"));
-                    self.push_popup(PopupKind::Error(e));
+            TrayCommand::ShowWindowsTaskbar | TrayCommand::UsePixelPerchTaskbar => {
+                let enabled = cmd == TrayCommand::UsePixelPerchTaskbar;
+                let value = if enabled { "true" } else { "false" };
+                let saved = if self.cfg.current.taskbar.preview {
+                    crate::settings::edit::save_keys("taskbar", &[("preview", "false"), ("enabled", value)])
+                } else {
+                    crate::settings::edit::save_key("taskbar", "enabled", value)
+                };
+                match saved {
+                    Ok(cfg) => taskbar::sync(&cfg, &self.dev, &self.tx),
+                    Err(e) => {
+                        log::debug(&format!("taskbar switch failed: {e}"));
+                        self.push_popup(PopupKind::Error(e));
+                    }
                 }
-            },
+            }
         }
     }
 

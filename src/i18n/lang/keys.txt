@@ -25,6 +25,7 @@ Always
 Animation speed
 Anime
 App
+App spacing
 Appearance
 Apps listed in the Task Manager tab
 Apps not kept
@@ -37,6 +38,7 @@ Auto
 Auto-hide
 Automatic
 Background
+Badge style
 Battery opens
 Behaviour
 Black
@@ -193,11 +195,13 @@ Hide in fullscreen
 Hide the dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.
 Hold it down and drag
+Hover corners
+Hover magnification
 How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens
 How long volume, caps lock… popups stay
-How quickly the island opens and closes
+How quickly the island and taskbar appear
 How thick the dock is
 How thick the line is over maximised windows
 Icon size
@@ -350,6 +354,7 @@ Notifications in the island
 Notifications need your permission
 Notifications: not set up yet: see the Notifications tab
 Notifications: set up
+Number
 Ocean
 Of the words in the island, the dock and Settings
 Off
@@ -430,6 +435,7 @@ Rain
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
 Recovery
+Red dot
 Reminder
 Remote Desktop
 Remove
@@ -509,7 +515,10 @@ Task Manager
 Task Manager order
 Task Manager rows
 Taskbar
+Taskbar hide animation
+Taskbar hide delay
 Taskbar settings
+Taskbar show animation
 Tasks
 Temperature
 Text
@@ -602,6 +611,7 @@ Updated
 Updates
 Updates come from the Microsoft Store
 Use PixelPerch's taskbar
+Use Windows Quick Settings
 VPN
 Version {}
 Violet
