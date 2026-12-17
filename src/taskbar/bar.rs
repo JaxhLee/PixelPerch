@@ -569,6 +569,10 @@ impl Bar {
         self.rest
     }
 
+    pub(super) fn keep_open_strip(&self) -> RectI {
+        hide::keep_open_strip(self.dock.unwrap_or(self.rect), self.monitor.rect, STRIP_PX, self.side)
+    }
+
     /// Where the pointer calls a tucked dock.
     pub fn strip(&self) -> RectI {
         hide::strip_rect(self.dock.unwrap_or(self.rect), self.monitor.rect, STRIP_PX, self.side)
