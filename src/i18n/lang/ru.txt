@@ -36,6 +36,7 @@ Area	Область
 Auto	Авто
 Auto-hide	Автоскрытие
 Background	Фон
+Badge style	Вид индикатора
 Battery opens	Щелчок по батарее открывает
 Behaviour	Поведение
 Black	Черная
@@ -46,6 +47,8 @@ Bluetooth is off	Bluetooth выключен
 Bottom	Снизу
 Brightness	Яркость
 Built-in screen	Встроенный экран
+Number	Число
+Red dot	Красная точка
 Screen {}	Экран {}
 Brightness can't be changed on this screen	Яркость этого экрана нельзя изменить
 Busy	Занят

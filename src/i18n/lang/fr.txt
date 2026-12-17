@@ -36,6 +36,7 @@ Area	Zone
 Auto	Auto
 Auto-hide	Masquage auto
 Background	Arrière-plan
+Badge style	Style de badge
 Battery opens	La batterie ouvre
 Behaviour	Comportement
 Black	Noir
@@ -46,6 +47,8 @@ Bluetooth is off	Bluetooth désactivé
 Bottom	Bas
 Brightness	Luminosité
 Built-in screen	Écran intégré
+Number	Nombre
+Red dot	Point rouge
 Screen {}	Écran {}
 Brightness can't be changed on this screen	Impossible de modifier la luminosité de cet écran
 Busy	Occupé

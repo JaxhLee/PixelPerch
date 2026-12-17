@@ -231,6 +231,9 @@ Windows' taskbar:
 - hanging from the edge like the island, or floating
 - hidden while a window is maximised, always, or never
 
+Under **Unread badges**, choose **Number** or **Red dot**. Both use the
+same Windows notifications and clear when you bring the app forward.
+
 Drag apps to reorder them. Drop a file on an app to open it there.
 Right-click the Start button for Windows' quick links menu (as Win+X), and an
 app for its Jump List (recent items and tasks), plus **End task** when it is on in Windows' settings. To get

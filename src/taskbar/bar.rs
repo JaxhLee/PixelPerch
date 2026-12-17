@@ -26,6 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, PCWSTR, Result, w};
 
+use super::badges::Badge;
 use super::geometry::{self, Side};
 use super::hide::{self, Hiding, Place};
 use super::drop;
@@ -99,11 +100,8 @@ const PILL_ACTIVE: f32 = 16.0;
 /// Behind the app in front, and behind one asking for attention.
 const ACTIVE_ALPHA: u8 = 0x1E;
 const FLASH_ALPHA: u8 = 0x60;
-/// An unread badge (DIP): its height, its text, and how far it hangs over
-/// the icon's corner.
-const BADGE_H: f32 = 13.0;
-const BADGE_TEXT: f32 = 9.0;
-const BADGE_OVER: f32 = 5.0;
+/// How far an unread count may extend beyond the icon (DIP).
+const BADGE_OVER: f32 = 7.0;
 const BADGE_COLOR: Rgba = Rgba(0xE5, 0x39, 0x4B, 0xFF);
 /// An icon grown less than this is drawn as it is.
 const ZOOM_MIN: f32 = 1.02;
@@ -237,7 +235,7 @@ pub struct TaskCell {
     /// A larger one, for when it grows under the pointer.
     pub large: Option<ID2D1Bitmap1>,
     /// Unread notifications, as its badge says it.
-    pub badge: Option<String>,
+    pub badge: Option<Badge>,
     pub running: bool,
     /// One of its windows is in front.
     pub active: bool,
@@ -1053,11 +1051,25 @@ fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
         (Some(bmp), _) => p.crisp_image(bmp, icon),
         (None, _) => p.icon(GLYPH_APP, icon, ICON * 0.8 * zoom, theme.subtext),
     }
-    if let Some(n) = &t.badge {
-        let st = TextStyle { size: BADGE_TEXT, weight: 700, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
-        let r = badge_rect(icon, p.text_width(n, &st));
-        p.round_rect(r, BADGE_H / 2.0, BADGE_COLOR);
-        p.text(n, r, &st);
+    match &t.badge {
+        Some(Badge::Count(n)) => {
+            let height = badge_height(look.icons);
+            let mut st = TextStyle { size: (height * 0.72).round(), weight: 700, color: Rgba(255, 255, 255, 255), align: Align::Center, ..TextStyle::default() };
+            let mut width = p.text_width(n, &st);
+            let room = (cell.w - 6.0).max(1.0);
+            if width > room {
+                st.size = (st.size * room / width).floor().max(8.0);
+                width = p.text_width(n, &st);
+            }
+            let r = badge_rect(cell, icon, height, width);
+            p.round_rect(r, height / 2.0, BADGE_COLOR);
+            p.text(n, r, &st);
+        }
+        Some(Badge::Dot) => {
+            let (x, y) = (icon.x + icon.w - 1.5, icon.y + 1.5);
+            p.circle(x, y, 4.0, BADGE_COLOR);
+        }
+        None => {}
     }
     if t.running {
         let c = if t.active { accent } else { theme.subtext };
@@ -1066,10 +1078,18 @@ fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
     }
 }
 
-/// A badge with text `w` wide, on the top right corner of `icon`.
-fn badge_rect(icon: RectF, w: f32) -> RectF {
-    let w = (w + 6.0).max(BADGE_H);
-    RectF { x: icon.x + icon.w + BADGE_OVER - w, y: icon.y - BADGE_OVER, w, h: BADGE_H }
+/// Use the resting size so the digits stay sharp during magnification.
+fn badge_height(icons: f32) -> f32 {
+    (ICON * icons * 0.7).round().clamp(16.0, 24.0)
+}
+
+/// Keep the label inside its own button even at the tightest spacing.
+fn badge_rect(cell: RectF, icon: RectF, h: f32, text_width: f32) -> RectF {
+    let w = (text_width.ceil() + 8.0).max(h).min(cell.w - 2.0);
+    let right = (icon.x + icon.w + BADGE_OVER).min(cell.x + cell.w - 1.0);
+    let x = (right - w).max(cell.x + 1.0);
+    let y = (icon.y - BADGE_OVER).max(cell.y + 1.0);
+    RectF { x, y, w, h }
 }
 
 /// The square behind an icon (hovered, or its app in front): centred on it,
@@ -1392,6 +1412,14 @@ mod tests {
     }
 
     #[test]
+    fn a_wide_count_stays_inside_the_button() {
+        let cell = RectF { x: 0.0, y: 0.0, w: 36.0, h: 48.0 };
+        let r = badge_rect(cell, centred(cell, ICON), badge_height(1.0), 33.0);
+        assert!(r.x >= 0.0 && r.x + r.w <= cell.w);
+        assert!(badge_height(1.5) >= badge_height(1.0));
+    }
+
+    #[test]
     fn larger_icons_fit_in_the_dock_and_their_highlight() {
         assert_eq!(icon_scale(1.0, 48.0), 1.0);
         assert_eq!(icon_scale(1.3, 48.0), 1.3);
@@ -1496,7 +1524,7 @@ mod tests {
         let app = |p: &mut Painter, glyph, c, (running, active), badge: Option<&str>| TaskCell {
             icon: Some(shot::app_icon(p, 40, glyph, c)),
             large: Some(shot::app_icon(p, 80, glyph, c)),
-            badge: badge.map(Into::into),
+            badge: badge.map(|n| Badge::Count(n.into())),
             running,
             active,
             flashing: false,

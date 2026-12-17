@@ -41,6 +41,20 @@ impl Badges {
     }
 }
 
+#[derive(Debug, PartialEq)]
+pub enum Badge {
+    Count(String),
+    Dot,
+}
+
+pub fn badge(n: usize, style: crate::config::BadgeStyle) -> Option<Badge> {
+    use crate::config::BadgeStyle;
+    match style {
+        BadgeStyle::Count => label(n).map(Badge::Count),
+        BadgeStyle::Dot => (n > 0).then_some(Badge::Dot),
+    }
+}
+
 /// What a badge says; nothing for none.
 pub fn label(n: usize) -> Option<String> {
     match n {
@@ -71,6 +85,20 @@ mod tests {
         assert_eq!(b.count(&chat), 1);
         b.update(&[]);
         assert_eq!(b.count(&chat), 0);
+    }
+
+    #[test]
+    fn switching_style_keeps_the_count_and_clears_both_styles_when_read() {
+        use crate::config::BadgeStyle::{Count, Dot};
+        let mut b = Badges::default();
+        let ids = ["chat".to_string()];
+        b.update(&[note(1, "Chat"), note(2, "Chat")]);
+        assert_eq!(badge(b.count(&ids), Dot), Some(Badge::Dot));
+        assert_eq!(badge(b.count(&ids), Count), Some(Badge::Count("2".into())));
+        assert_eq!(badge(100, Count), Some(Badge::Count("99+".into())));
+        b.saw(&ids);
+        assert_eq!(badge(b.count(&ids), Count), None);
+        assert_eq!(badge(b.count(&ids), Dot), None);
     }
 
     #[test]

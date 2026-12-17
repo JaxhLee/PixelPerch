@@ -35,6 +35,7 @@ Area	Vùng
 Auto	Tự động
 Auto-hide	Tự động ẩn
 Background	Nền
+Badge style	Kiểu huy hiệu
 Battery opens	Nhấp vào pin để mở
 Behaviour	Hành vi
 Black	Đen
@@ -45,6 +46,8 @@ Bluetooth is off	Bluetooth đang tắt
 Bottom	Dưới
 Brightness	Độ sáng
 Built-in screen	Màn hình tích hợp
+Number	Số
+Red dot	Chấm đỏ
 Screen {}	Màn hình {}
 Brightness can't be changed on this screen	Không thể đổi độ sáng trên màn hình này
 Busy	Bận

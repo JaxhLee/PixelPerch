@@ -37,6 +37,7 @@ Area	Alan
 Auto	Otomatik
 Auto-hide	Otomatik gizle
 Background	Arka plan
+Badge style	Rozet stili
 Battery opens	Pil simgesi şunu açar
 Behaviour	Davranış
 Black	Siyah
@@ -47,6 +48,8 @@ Bluetooth is off	Bluetooth kapalı
 Bottom	Alt
 Brightness	Parlaklık
 Built-in screen	Dahili ekran
+Number	Sayı
+Red dot	Kırmızı nokta
 Screen {}	Ekran {}
 Brightness can't be changed on this screen	Bu ekranda parlaklık değiştirilemez
 Busy	Meşgul

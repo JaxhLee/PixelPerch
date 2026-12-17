@@ -37,6 +37,7 @@ Auto
 Auto-hide
 Automatic
 Background
+Badge style
 Battery opens
 Behaviour
 Black
@@ -350,6 +351,7 @@ Notifications in the island
 Notifications need your permission
 Notifications: not set up yet: see the Notifications tab
 Notifications: set up
+Number
 Ocean
 Of the words in the island, the dock and Settings
 Off
@@ -430,6 +432,7 @@ Rain
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
 Recovery
+Red dot
 Reminder
 Remote Desktop
 Remove

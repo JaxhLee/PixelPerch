@@ -391,7 +391,7 @@ impl Host {
             out.push(TaskCell {
                 icon,
                 large,
-                badge: badges::label(unread),
+                badge: badges::badge(unread, self.cfg.badge_style),
                 running: !g.windows.is_empty(),
                 active: active.is_some_and(|a| g.windows.contains(&a)),
                 flashing: g.flashing,

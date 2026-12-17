@@ -380,6 +380,19 @@ pub fn pages() -> Vec<Page> {
                 ),
                 row(k!("Unread badges"), k!("Counts an app's new notifications on its icon"), toggle("taskbar", "badges", |c| c.taskbar.badges)).apart(),
                 row(
+                    k!("Badge style"),
+                    "",
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "badge_style",
+                        options: &[("count", k!("Number")), ("dot", k!("Red dot"))],
+                        get: |c| match c.taskbar.badge_style {
+                            crate::config::BadgeStyle::Count => "count",
+                            crate::config::BadgeStyle::Dot => "dot",
+                        },
+                    },
+                ),
+                row(
                     k!("Start button"),
                     k!("The Windows logo in your accent colour, or in Windows' blue"),
                     Control::Choice {
@@ -647,7 +660,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "autohide", "hide", "under", "monitors", "apps", "tray", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "width", "edge", "autohide", "hide", "under", "monitors", "apps", "tray", "badges", "badge_style", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 

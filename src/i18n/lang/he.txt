@@ -45,6 +45,7 @@ Auto	אוטומטי
 Auto-hide	הסתרה אוטומטית
 Automatic	אוטומטי
 Background	רקע
+Badge style	סגנון תג
 Battery opens	לחיצה על הסוללה פותחת
 Behaviour	התנהגות
 Black	שחור
@@ -358,6 +359,7 @@ Notifications in the island	הודעות באי
 Notifications need your permission	ההודעות זקוקות להרשאתך
 Notifications: not set up yet: see the Notifications tab	הודעות: עדיין לא הוגדרו: ראה את כרטיסיית ההודעות
 Notifications: set up	הודעות: הוגדרו
+Number	מספר
 Ocean	אוקיינוס
 Of the words in the island, the dock and Settings	של המילים באי, בתחנת העגינה ובהגדרות
 Off	כבוי
@@ -438,6 +440,7 @@ Rain	גשם
 Ready to paste; each one is saved in your Screenshots folder too	מוכן להדבקה; כל אחד נשמר גם בתיקיית צילומי המסך שלך
 Recent	אחרונים
 Recovery	שחזור
+Red dot	נקודה אדומה
 Reminder	תזכורת
 Remote Desktop	שולחן עבודה מרוחק
 Remove	הסר

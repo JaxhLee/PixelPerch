@@ -36,6 +36,7 @@ Area	영역
 Auto	자동
 Auto-hide	자동 숨기기
 Background	배경
+Badge style	배지 스타일
 Battery opens	배터리 클릭 시
 Behaviour	동작
 Black	검정
@@ -46,6 +47,8 @@ Bluetooth is off	Bluetooth가 꺼져 있음
 Bottom	아래쪽
 Brightness	밝기
 Built-in screen	내장 화면
+Number	숫자
+Red dot	빨간 점
 Screen {}	화면 {}
 Brightness can't be changed on this screen	이 화면에서는 밝기를 변경할 수 없습니다
 Busy	바쁨

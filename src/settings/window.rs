@@ -1297,6 +1297,24 @@ mod tests {
         assert!(r.w > W - SIDEBAR_W - 2.0 * PAD - 1.0 && r.h >= ROW_H, "{r:?}");
     }
 
+    #[test]
+    #[ignore = "offscreen badge choices in Chinese"]
+    fn picture_badge_style() {
+        use crate::i18n::{Lang, set};
+        set(Lang::ZhCn);
+        let mut v = view("Taskbar", Pointer::default());
+        let rows = &v.pages[v.page].rows;
+        let i = rows.iter().position(|r| r.label == "Unread badges").unwrap();
+        let (ys, _) = stack(&v.row_heights(), &cards(rows));
+        v.scroll = (ys[i] - 96.0).max(0.0);
+        v.clamp_scroll();
+        let hits = drawn("badges-zh", &v);
+        set(Lang::En);
+        for key in ["dot", "count"] {
+            assert!(hits.iter().any(|(_, hit)| matches!(hit, Hit::Choice("taskbar", "badge_style", k) if *k == key)));
+        }
+    }
+
     /// Run with NP_SHOTS set to look at them.
     /// Long and non-Latin text in the Settings window. Run alone with NP_SHOTS
     /// set: it changes the app's language while it draws.

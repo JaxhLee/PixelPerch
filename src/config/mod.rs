@@ -558,6 +558,15 @@ pub enum BarShape {
     Island,
 }
 
+/// How the dock shows unread Windows notifications.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum BadgeStyle {
+    #[default]
+    Count,
+    Dot,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TaskbarCfg {
@@ -581,6 +590,7 @@ pub struct TaskbarCfg {
     pub tray: BarMonitors,
     /// Unread notifications counted on the app icons.
     pub badges: bool,
+    pub badge_style: BadgeStyle,
     /// Icons grow under the pointer.
     pub zoom: bool,
     /// How fast it moves.
@@ -645,6 +655,7 @@ impl Default for TaskbarCfg {
             apps: BarApps::All,
             tray: BarMonitors::Primary,
             badges: true,
+            badge_style: BadgeStyle::Count,
             zoom: true,
             speed: BarSpeed::Normal,
             desktop: false,
@@ -1069,6 +1080,16 @@ speed = \"quick\"
         assert_eq!((QuickButton::Always.shows(true), QuickButton::Never.shows(false)), (true, false));
         let always = parse("[taskbar]\nquick = \"always\"\n").unwrap().taskbar;
         assert_eq!(always.quick, QuickButton::Always);
+    }
+
+    #[test]
+    fn dock_badge_style_preserves_the_existing_switch() {
+        let old = parse("[taskbar]\nbadges = true").unwrap().taskbar;
+        assert!(old.badges);
+        assert_eq!(old.badge_style, BadgeStyle::Count);
+        let off = parse("[taskbar]\nbadges = false\nbadge_style = 'dot'").unwrap().taskbar;
+        assert!(!off.badges);
+        assert_eq!(off.badge_style, BadgeStyle::Dot);
     }
 
     #[test]

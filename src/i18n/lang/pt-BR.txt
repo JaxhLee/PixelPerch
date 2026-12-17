@@ -36,6 +36,7 @@ Area	Área
 Auto	Automático
 Auto-hide	Ocultar automaticamente
 Background	Tela de fundo
+Badge style	Estilo do emblema
 Battery opens	A bateria abre
 Behaviour	Comportamento
 Black	Preto
@@ -46,6 +47,8 @@ Bluetooth is off	O Bluetooth está desativado
 Bottom	Inferior
 Brightness	Brilho
 Built-in screen	Tela integrada
+Number	Número
+Red dot	Ponto vermelho
 Screen {}	Tela {}
 Brightness can't be changed on this screen	Não é possível mudar o brilho desta tela
 Busy	Ocupado

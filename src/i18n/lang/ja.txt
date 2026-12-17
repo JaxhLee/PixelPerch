@@ -36,6 +36,7 @@ Area	範囲
 Auto	自動
 Auto-hide	自動的に隠す
 Background	背景
+Badge style	バッジのスタイル
 Battery opens	バッテリーのクリックで開く
 Behaviour	動作
 Black	ブラック
@@ -46,6 +47,8 @@ Bluetooth is off	Bluetooth はオフです
 Bottom	下
 Brightness	明るさ
 Built-in screen	内蔵ディスプレイ
+Number	数字
+Red dot	赤い点
 Screen {}	ディスプレイ {}
 Brightness can't be changed on this screen	この画面では明るさを変更できません
 Busy	予定あり
