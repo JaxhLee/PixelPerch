@@ -776,18 +776,12 @@ impl Bar {
             let app = matches!(hit, BarHit::Start | BarHit::Search | BarHit::Task(_));
             let grows = app && full.is_some();
             let r = match hit {
-                BarHit::Battery if !vertical => wide_highlight(cell, self.side, HIGHLIGHT),
-                BarHit::Clock | BarHit::Lang => {
-                    let room = if vertical { cell.w } else { cell.h };
-                    wide_highlight(cell, self.side, two_line_across(self.thick, room))
+                BarHit::Tray(_) | BarHit::Chevron | BarHit::Mic | BarHit::Sound | BarHit::Quick
+                | BarHit::Battery | BarHit::Clock | BarHit::Lang | BarHit::Net => tray_highlight(cell, self.side),
+                BarHit::Desktop => wide_highlight(cell, self.side, self.thick - 2.0 * WIDE_INSET),
+                _ => {
+                    highlight_rect(cell, self.side, if grows { 1.0 + GROWTH } else { 1.0 } * if app { self.icons } else { 1.0 })
                 }
-                // With its speed beside it, it is as wide as the clock.
-                BarHit::Net if (if vertical { cell.h } else { cell.w }) > TRAY_W + 0.5 => {
-                    let room = if vertical { cell.w } else { cell.h };
-                    wide_highlight(cell, self.side, two_line_across(self.thick, room))
-                }
-                BarHit::Battery | BarHit::Desktop => wide_highlight(cell, self.side, self.thick - 2.0 * WIDE_INSET),
-                _ => highlight_rect(cell, self.side, if grows { 1.0 + GROWTH } else { 1.0 } * if app { self.icons } else { 1.0 }),
             };
             RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s }
         });
@@ -1090,10 +1084,17 @@ fn wide_highlight(cell: RectF, side: Side, thick: f32) -> RectF {
     }
 }
 
-/// How thick the highlight of a two-line part (clock, language) is on a
-/// dock `thick` DIP thick with `room` across: never shorter than its text.
-fn two_line_across(thick: f32, room: f32) -> f32 {
-    (thick - 2.0 * WIDE_INSET).max(2.0 * LINE_H + 2.0).min(room)
+/// A tray button follows the full dock height, with equal margins above
+/// and below. Preserve its width and the gaps between neighbouring buttons.
+fn tray_highlight(cell: RectF, side: Side) -> RectF {
+    let (along, across) = if side.is_vertical() { (cell.h, cell.w) } else { (cell.w, cell.h) };
+    let size = (across - 2.0 * HIGHLIGHT_EDGE).max(2.0 * LINE_H + 2.0).min(across);
+    if along > TRAY_W {
+        return wide_highlight(cell, side, size);
+    }
+    let width = along - HIGHLIGHT_APART;
+    let (w, h) = if side.is_vertical() { (size, width) } else { (width, size) };
+    RectF { x: cell.x + (cell.w - w) / 2.0, y: cell.y + (cell.h - h) / 2.0, w, h }
 }
 
 /// The battery's icon and the start of its percentage, centred together.
@@ -1274,13 +1275,21 @@ mod tests {
     }
 
     #[test]
-    fn a_two_line_highlight_is_never_shorter_than_its_text() {
-        // A thin dock (32): the two lines (32) still fit, with a little room.
-        assert_eq!(two_line_across(32.0, 40.0), 2.0 * LINE_H + 2.0);
-        // A thick dock keeps the usual inset.
-        assert_eq!(two_line_across(48.0, 60.0), 48.0 - 2.0 * WIDE_INSET);
-        // Never past the dock's own thickness.
-        assert_eq!(two_line_across(32.0, 30.0), 30.0);
+    fn tray_highlights_follow_the_dock_height_on_each_edge() {
+        for side in [Side::Bottom, Side::Top, Side::Left, Side::Right] {
+            for (across, expected) in [(30.0, 30.0), (40.0, 34.0), (48.0, 40.0), (76.0, 68.0)] {
+                for along in [26.0, TRAY_W, 48.0, 74.0] {
+                    let (w, h) = if side.is_vertical() { (across, along) } else { (along, across) };
+                    let cell = RectF { x: 31.5, y: 12.0, w, h };
+                    let hl = tray_highlight(cell, side);
+                    let (len, thickness) = if side.is_vertical() { (hl.h, hl.w) } else { (hl.w, hl.h) };
+                    assert_eq!(thickness, expected);
+                    assert_eq!(len, along - if along > TRAY_W { 6.0 } else { 4.0 });
+                    assert_eq!(hl.x + hl.w / 2.0, cell.x + w / 2.0);
+                    assert_eq!(hl.y + hl.h / 2.0, cell.y + h / 2.0);
+                }
+            }
+        }
     }
 
     #[test]
@@ -1437,9 +1446,9 @@ mod tests {
         for thick in [32.0, 36.0, 48.0, 72.0] {
             let swollen = thick + Lens::full(0.0).swell();
             let cell = RectF { x: 100.0, y: 0.0, w: super::super::layout::BATTERY_LEN, h: swollen };
-            let hl = wide_highlight(cell, Side::Bottom, HIGHLIGHT);
+            let hl = tray_highlight(cell, Side::Bottom);
             // As tall as the arrow's and the microphone's, at the same height.
-            let next = highlight_rect(RectF { w: 36.0, ..cell }, Side::Bottom, 1.0);
+            let next = tray_highlight(RectF { w: TRAY_W, ..cell }, Side::Bottom);
             assert_eq!((hl.y, hl.h), (next.y, next.h), "{thick}");
             // "7%", "78%", "100%".
             for text_w in [17.0, 24.0, 31.0] {
@@ -1448,9 +1457,9 @@ mod tests {
                 assert!((before - after).abs() < 0.01 && before >= 3.0, "{thick} {text_w}: {before} {after}");
             }
         }
-        // On a dock at the side the highlight doesn't swell either.
+        // A vertical tray keeps the same inset from the two sides.
         let cell = RectF { x: 0.0, y: 100.0, w: 46.0, h: 40.0 };
-        assert_eq!(wide_highlight(cell, Side::Left, 30.0), RectF { x: 8.0, y: 103.0, w: 30.0, h: 34.0 });
+        assert_eq!(tray_highlight(cell, Side::Left), RectF { x: 4.0, y: 103.0, w: 38.0, h: 34.0 });
     }
 
     #[test]
