@@ -540,6 +540,7 @@ Updated	更新しました
 Updates	更新
 Updates come from the Microsoft Store	更新は Microsoft Store から配信されます
 Use PixelPerch's taskbar	PixelPerch のタスクバーを使う
+Use Windows Quick Settings	Windows のクイック設定を使う
 VPN	VPN
 Version {}	バージョン {}
 Violet	バイオレット

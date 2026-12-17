@@ -567,6 +567,7 @@ Updated	Güncellendi
 Updates	Güncellemeler
 Updates come from the Microsoft Store	Güncellemeler Microsoft Store'dan gelir
 Use PixelPerch's taskbar	PixelPerch görev çubuğunu kullan
+Use Windows Quick Settings	Windows hızlı ayarlarını kullan
 VPN	VPN
 Version {}	Sürüm {}
 Violet	Mor

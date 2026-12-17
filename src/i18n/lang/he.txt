@@ -610,6 +610,7 @@ Updated	עודכן
 Updates	עדכונים
 Updates come from the Microsoft Store	העדכונים מגיעים מ-Microsoft Store
 Use PixelPerch's taskbar	השתמש בשורת המשימות של PixelPerch
+Use Windows Quick Settings	שימוש בהגדרות המהירות של Windows
 VPN	VPN
 Version {}	גרסה {}
 Violet	סגול

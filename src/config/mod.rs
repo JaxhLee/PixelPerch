@@ -601,6 +601,8 @@ pub struct TaskbarCfg {
     pub sound: bool,
     /// The quick settings button; a click does what the battery's does.
     pub quick: QuickButton,
+    /// The Quick button can open Win+A independently of the battery.
+    pub quick_windows: bool,
     /// What a click on the battery opens.
     pub battery: BatteryOpens,
     /// The keyboard language, when there is more than one (#21).
@@ -655,6 +657,7 @@ impl Default for TaskbarCfg {
             net_speed: false,
             sound: true,
             quick: QuickButton::Auto,
+            quick_windows: false,
             battery: BatteryOpens::Island,
             language: true,
             start_logo: StartLogo::Accent,

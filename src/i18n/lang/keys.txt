@@ -602,6 +602,7 @@ Updated
 Updates
 Updates come from the Microsoft Store
 Use PixelPerch's taskbar
+Use Windows Quick Settings
 VPN
 Version {}
 Violet

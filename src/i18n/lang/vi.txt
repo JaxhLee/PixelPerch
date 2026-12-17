@@ -546,6 +546,7 @@ Updated	Đã cập nhật
 Updates	Cập nhật
 Updates come from the Microsoft Store	Bản cập nhật đến từ Microsoft Store
 Use PixelPerch's taskbar	Dùng thanh tác vụ của PixelPerch
+Use Windows Quick Settings	Dùng cài đặt nhanh của Windows
 VPN	VPN
 Version {}	Phiên bản {}
 Violet	Tím

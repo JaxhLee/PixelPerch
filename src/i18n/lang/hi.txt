@@ -540,6 +540,7 @@ Updated	अपडेट हो गया
 Updates	अपडेट
 Updates come from the Microsoft Store	अपडेट Microsoft Store से आते हैं
 Use PixelPerch's taskbar	PixelPerch का टास्कबार उपयोग करें
+Use Windows Quick Settings	Windows की त्वरित सेटिंग का उपयोग करें
 VPN	VPN
 Version {}	संस्करण {}
 Violet	बैंगनी

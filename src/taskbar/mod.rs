@@ -1290,7 +1290,7 @@ impl Host {
                     Some(BarHit::Lang) => self.lang_menu(i),
                     Some(BarHit::Net) => self.toggle_speed(i),
                     Some(BarHit::Search) if self.search_was_open => winwatch::close_search(),
-                    Some(h) => click(h, &self.tx, self.cfg.battery, self.quick_was_open),
+                    Some(h) => click(h, &self.tx, &self.cfg, self.quick_was_open),
                     None => {}
                 }
             }
@@ -1385,7 +1385,15 @@ fn shown_lang(on: bool) -> Option<lang::LangLabel> {
     lang::worth_showing(on, lang::layouts()).then(lang::current).flatten()
 }
 
-fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: bool) {
+fn controls_target(h: BarHit, cfg: &TaskbarCfg) -> BatteryOpens {
+    match h {
+        BarHit::Quick if cfg.quick_windows => BatteryOpens::Windows,
+        BarHit::Quick => BatteryOpens::Island,
+        _ => cfg.battery,
+    }
+}
+
+fn click(h: BarHit, tx: &EventSender, cfg: &TaskbarCfg, quick_was_open: bool) {
     let win = VK_LWIN.0;
     match h {
         BarHit::Start => send_keys(&[win]),
@@ -1393,7 +1401,7 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
-        BarHit::Battery | BarHit::Quick | BarHit::Sound => match battery {
+        BarHit::Battery | BarHit::Quick | BarHit::Sound => match controls_target(h, cfg) {
             BatteryOpens::Island => tx.send(AppEvent::OpenControls),
             BatteryOpens::Windows => quick::toggle(quick_was_open),
         },
@@ -1432,6 +1440,18 @@ impl Drop for Host {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quick_settings_can_use_windows_independently_of_battery_and_sound() {
+        for battery in [BatteryOpens::Island, BatteryOpens::Windows] {
+            for quick_windows in [false, true] {
+                let cfg = TaskbarCfg { battery, quick_windows, ..TaskbarCfg::default() };
+                assert_eq!(controls_target(BarHit::Quick, &cfg), if quick_windows { BatteryOpens::Windows } else { BatteryOpens::Island });
+                assert_eq!(controls_target(BarHit::Battery, &cfg), battery);
+                assert_eq!(controls_target(BarHit::Sound, &cfg), battery);
+            }
+        }
+    }
 
     /// A preview dock goes from edge to edge in every shape (#108). A crash
     /// ends the test run. Run: cargo test live_the_dock_changes_edges -- --ignored

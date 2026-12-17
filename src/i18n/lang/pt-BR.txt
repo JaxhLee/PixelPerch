@@ -540,6 +540,7 @@ Updated	Atualizado
 Updates	Atualizações
 Updates come from the Microsoft Store	As atualizações vêm da Microsoft Store
 Use PixelPerch's taskbar	Usar a barra de tarefas do PixelPerch
+Use Windows Quick Settings	Usar configurações rápidas do Windows
 VPN	VPN
 Version {}	Versão {}
 Violet	Violeta

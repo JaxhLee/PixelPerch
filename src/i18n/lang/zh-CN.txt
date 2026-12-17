@@ -540,6 +540,7 @@ Updated	已更新
 Updates	更新
 Updates come from the Microsoft Store	更新来自 Microsoft Store
 Use PixelPerch's taskbar	使用 PixelPerch 的任务栏
+Use Windows Quick Settings	使用 Windows 原生快速设置
 VPN	VPN
 Version {}	版本 {}
 Violet	紫罗兰

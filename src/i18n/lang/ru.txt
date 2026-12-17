@@ -540,6 +540,7 @@ Updated	Обновлено
 Updates	Обновления
 Updates come from the Microsoft Store	Обновления приходят из Microsoft Store
 Use PixelPerch's taskbar	Использовать панель задач PixelPerch
+Use Windows Quick Settings	Быстрые настройки Windows
 VPN	VPN
 Version {}	Версия {}
 Violet	Фиалка
