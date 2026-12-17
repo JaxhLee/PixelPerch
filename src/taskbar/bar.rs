@@ -26,6 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, PCWSTR, Result, w};
 
+use super::badges::Badge;
 use super::geometry::{self, Side};
 use super::hide::{self, Hiding, Place};
 use super::drop;
@@ -237,7 +238,7 @@ pub struct TaskCell {
     /// A larger one, for when it grows under the pointer.
     pub large: Option<ID2D1Bitmap1>,
     /// Unread notifications, as its badge says it.
-    pub badge: Option<String>,
+    pub badge: Option<Badge>,
     pub running: bool,
     /// One of its windows is in front.
     pub active: bool,
@@ -1053,7 +1054,9 @@ fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
         (Some(bmp), _) => p.crisp_image(bmp, icon),
         (None, _) => p.icon(GLYPH_APP, icon, ICON * 0.8 * zoom, theme.subtext),
     }
-    if let Some(n) = &t.badge {
+    if let Some(Badge::Dot) = &t.badge {
+        p.circle(icon.x + icon.w - 1.5, icon.y + 1.5, 4.0, BADGE_COLOR);
+    } else if let Some(Badge::Count(n)) = &t.badge {
         let st = TextStyle { size: BADGE_TEXT, weight: 700, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
         let r = badge_rect(icon, p.text_width(n, &st));
         p.round_rect(r, BADGE_H / 2.0, BADGE_COLOR);
@@ -1496,7 +1499,7 @@ mod tests {
         let app = |p: &mut Painter, glyph, c, (running, active), badge: Option<&str>| TaskCell {
             icon: Some(shot::app_icon(p, 40, glyph, c)),
             large: Some(shot::app_icon(p, 80, glyph, c)),
-            badge: badge.map(Into::into),
+            badge: badge.map(|n| Badge::Count(n.into())),
             running,
             active,
             flashing: false,

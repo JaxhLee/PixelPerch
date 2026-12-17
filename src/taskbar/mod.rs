@@ -630,9 +630,10 @@ impl Host {
 
     fn on_tray_changed(&mut self) {
         let was = self.mic_button();
+        let feishu = self.tray_view.feishu;
         self.refresh_tray();
         self.refresh_overflow();
-        if self.mic_button() != was {
+        if self.mic_button() != was || self.tray_view.feishu != feishu {
             // On every screen's dock.
             return self.redraw_all();
         }

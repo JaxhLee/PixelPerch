@@ -387,13 +387,18 @@ impl Host {
             let sources = self.icon_sources(g);
             let icon = self.icons.get(&self.dev, &g.key, &sources, px);
             let large = if self.cfg.zoom { self.icons.get_zoom(&self.dev, &g.key, &sources, px, large_px) } else { None };
-            let unread = if self.cfg.badges { self.badges.count(&self.app_ids(g)) } else { 0 };
+            let in_front = active.is_some_and(|a| g.windows.contains(&a));
+            let badge = if self.cfg.badges {
+                self.badges.for_button(&self.app_ids(g), self.tray_view.feishu, g.flashing, in_front)
+            } else {
+                None
+            };
             out.push(TaskCell {
                 icon,
                 large,
-                badge: badges::label(unread),
+                badge,
                 running: !g.windows.is_empty(),
-                active: active.is_some_and(|a| g.windows.contains(&a)),
+                active: in_front,
                 flashing: g.flashing,
             });
         }
@@ -422,7 +427,13 @@ impl Host {
             PinTarget::Path(_) => None,
         });
         let windows = g.windows.iter().filter_map(|h| self.tasks.window(*h)?.aumid.clone());
-        windows.chain(pin).chain([g.key.clone()]).map(|s| s.to_lowercase()).collect()
+        let mut ids: Vec<_> = windows.chain(pin).chain([g.key.clone()]).map(|s| s.to_lowercase()).collect();
+        if !ids.iter().any(|id| id == badges::FEISHU_ID)
+            && (badges::is_feishu(&g.key) || self.first_window(g).is_some_and(|w| badges::is_feishu(&w.exe)))
+        {
+            ids.push(badges::FEISHU_ID.to_owned());
+        }
+        ids
     }
 
     /// The app in front has shown what it had to say.

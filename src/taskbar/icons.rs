@@ -120,7 +120,7 @@ fn set_icon(hwnd: isize) -> Option<usize> {
 }
 
 /// An icon's pixels, `px` square (PBGRA).
-fn hicon_pixels(icon: HICON, px: i32) -> Result<Vec<u8>> {
+pub(super) fn hicon_pixels(icon: HICON, px: i32) -> Result<Vec<u8>> {
     let side = px.max(1) as u32;
     unsafe {
         let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
