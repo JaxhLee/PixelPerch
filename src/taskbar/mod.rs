@@ -1160,18 +1160,16 @@ impl Host {
             // Our own dock, menus and flyouts coming forward change nothing.
             Some(ShellEvent::Activated(Some(h))) if self.is_ours(h) => {}
             Some(ShellEvent::Activated(w)) => {
-                // A window can gain focus before Windows reported it created.
-                if let Some(h) = w
-                    && self.tasks.window(h).is_none()
-                {
-                    self.on_window(h);
-                }
+                self.read_if_new(&ShellEvent::Activated(w));
                 self.update_tasks(|t| t.set_active(w));
                 self.saw_active();
                 self.redraw_all();
                 self.look_again();
             }
-            Some(ShellEvent::Flash(w)) => self.update_tasks(|t| t.flash(w)),
+            Some(ShellEvent::Flash(w)) => {
+                self.read_if_new(&ShellEvent::Flash(w));
+                self.update_tasks(|t| t.flash(w));
+            }
             Some(ShellEvent::Language) => {
                 // The front app may take its new language a moment later.
                 self.refresh_lang();
@@ -1182,6 +1180,13 @@ impl Host {
                 }
             }
             None => {}
+        }
+    }
+
+    /// Reads the window `e` tells of when it has no button yet.
+    fn read_if_new(&mut self, e: &ShellEvent) {
+        if let Some(w) = unheard_of(e, |h| self.tasks.window(h).is_some()) {
+            self.on_window(w);
         }
     }
 
@@ -1473,6 +1478,17 @@ fn shown_lang(on: bool) -> Option<lang::LangLabel> {
     lang::worth_showing(on, lang::layouts()).then(lang::current).flatten()
 }
 
+/// The window an event tells of that has no button yet. A window can come
+/// forward, or flash like a UAC prompt in the background, before Windows
+/// says it was created, or without saying it at all (#205).
+fn unheard_of(e: &ShellEvent, known: impl Fn(isize) -> bool) -> Option<isize> {
+    let w = match e {
+        ShellEvent::Activated(Some(w)) | ShellEvent::Flash(w) => *w,
+        _ => return None,
+    };
+    (!known(w)).then_some(w)
+}
+
 fn controls_target(h: BarHit, cfg: &TaskbarCfg) -> BatteryOpens {
     match h {
         BarHit::Quick if cfg.quick_windows => BatteryOpens::Windows,
@@ -1539,6 +1555,17 @@ mod tests {
                 assert_eq!(controls_target(BarHit::Sound, &cfg), battery);
             }
         }
+    }
+
+    #[test]
+    fn a_window_that_flashes_or_comes_forward_before_it_has_a_button_is_read() {
+        let known = |h: isize| h == 1;
+        // A UAC prompt in the background only flashes (#205).
+        assert_eq!(unheard_of(&ShellEvent::Flash(2), known), Some(2));
+        assert_eq!(unheard_of(&ShellEvent::Activated(Some(2)), known), Some(2));
+        assert_eq!(unheard_of(&ShellEvent::Flash(1), known), None, "it has its button");
+        assert_eq!(unheard_of(&ShellEvent::Activated(None), known), None);
+        assert_eq!(unheard_of(&ShellEvent::Redraw(2), known), None, "read anyway");
     }
 
     /// A preview dock goes from edge to edge in every shape (#108). A crash
