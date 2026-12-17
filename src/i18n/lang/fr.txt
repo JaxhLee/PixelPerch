@@ -181,7 +181,7 @@ How fast the dock moves	Vitesse de déplacement du dock
 How large the app icons are	Taille des icônes d'application
 How long the pointer rests before it opens	Durée de survol avant l'ouverture
 How long volume, caps lock… popups stay	Durée d'affichage des popups (volume, Verr. Maj…)
-How quickly the island opens and closes	Vitesse d'ouverture et de fermeture de l'îlot
+How quickly the island and taskbar appear	Vitesse de l’île et de la barre des tâches
 How thick the dock is	Épaisseur du dock
 How thick the line is over maximised windows	Épaisseur de la ligne sur les fenêtres agrandies
 Icon size	Taille des icônes
@@ -457,7 +457,10 @@ Task Manager	Gestionnaire des tâches
 Task Manager order	Ordre du Gestionnaire des tâches
 Task Manager rows	Lignes du Gestionnaire des tâches
 Taskbar	Barre des tâches
+Taskbar hide animation	Masquage de la barre des tâches
+Taskbar hide delay	Délai avant masquage de la barre
 Taskbar settings	Paramètres de la barre des tâches
+Taskbar show animation	Apparition de la barre des tâches
 Tasks	Tâches
 Temperature	Température
 Text	Texte

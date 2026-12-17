@@ -181,7 +181,7 @@ How fast the dock moves	डॉक कितनी तेज़ी से चल�
 How large the app icons are	ऐप आइकन कितने बड़े हों
 How long the pointer rests before it opens	खुलने से पहले पॉइंटर कितनी देर रुके
 How long volume, caps lock… popups stay	वॉल्यूम, Caps Lock… पॉपअप कितनी देर दिखें
-How quickly the island opens and closes	आइलैंड कितनी जल्दी खुलता और बंद होता है
+How quickly the island and taskbar appear	आइलैंड और टास्कबार की गति
 How thick the dock is	डॉक कितना मोटा हो
 How thick the line is over maximised windows	अधिकतम विंडो पर लाइन कितनी मोटी हो
 Icon size	आइकन का आकार
@@ -457,7 +457,10 @@ Task Manager	कार्य प्रबंधक
 Task Manager order	कार्य प्रबंधक क्रम
 Task Manager rows	कार्य प्रबंधक पंक्तियाँ
 Taskbar	टास्कबार
+Taskbar hide animation	टास्कबार छिपाने का समय
+Taskbar hide delay	टास्कबार छिपाने से पहले देरी
 Taskbar settings	टास्कबार सेटिंग्स
+Taskbar show animation	टास्कबार दिखाने का समय
 Tasks	कार्य
 Temperature	तापमान
 Text	टेक्स्ट

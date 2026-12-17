@@ -182,7 +182,7 @@ How fast the dock moves	Tốc độ di chuyển của dock
 How large the app icons are	Kích thước biểu tượng ứng dụng
 How long the pointer rests before it opens	Thời gian con trỏ dừng trước khi mở
 How long volume, caps lock… popups stay	Thời gian hiện các popup âm lượng, caps lock…
-How quickly the island opens and closes	Tốc độ island mở và đóng
+How quickly the island and taskbar appear	Tốc độ hiển thị đảo và thanh tác vụ
 How thick the dock is	Độ dày của dock
 How thick the line is over maximised windows	Độ dày của đường kẻ trên các cửa sổ phóng to
 Icon size	Kích thước biểu tượng
@@ -459,7 +459,10 @@ Task Manager	Trình quản lý tác vụ
 Task Manager order	Thứ tự Trình quản lý tác vụ
 Task Manager rows	Số hàng Trình quản lý tác vụ
 Taskbar	Thanh tác vụ
+Taskbar hide animation	Hiệu ứng ẩn thanh tác vụ
+Taskbar hide delay	Độ trễ ẩn thanh tác vụ
 Taskbar settings	Cài đặt thanh tác vụ
+Taskbar show animation	Hiệu ứng hiện thanh tác vụ
 Tasks	Tác vụ
 Temperature	Nhiệt độ
 Text	Văn bản

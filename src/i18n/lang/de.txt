@@ -181,7 +181,7 @@ How fast the dock moves	Wie schnell sich das Dock bewegt
 How large the app icons are	Größe der App-Symbole
 How long the pointer rests before it opens	Verweildauer des Zeigers vor dem Öffnen
 How long volume, caps lock… popups stay	Anzeigedauer der Popups (Lautstärke, Feststelltaste…)
-How quickly the island opens and closes	Wie schnell die Insel öffnet und schließt
+How quickly the island and taskbar appear	Tempo von Insel und Taskleiste
 How thick the dock is	Dicke des Docks
 How thick the line is over maximised windows	Dicke der Linie über maximierten Fenstern
 Icon size	Symbolgröße
@@ -457,7 +457,10 @@ Task Manager	Task-Manager
 Task Manager order	Task-Manager-Reihenfolge
 Task Manager rows	Task-Manager-Zeilen
 Taskbar	Taskleiste
+Taskbar hide animation	Taskleiste ausblenden
+Taskbar hide delay	Verzögerung beim Ausblenden
 Taskbar settings	Taskleisteneinstellungen
+Taskbar show animation	Taskleiste einblenden
 Tasks	Aufgaben
 Temperature	Temperatur
 Text	Text

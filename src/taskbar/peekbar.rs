@@ -185,6 +185,7 @@ impl Host {
             let _ = KillTimer(Some(self.bars[i].hwnd), TIMER_PEEK);
         }
         self.close_peek();
+        self.on_away_timer(i);
     }
 
     /// Messages for the previews' window.

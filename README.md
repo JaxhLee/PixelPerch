@@ -231,6 +231,9 @@ Windows' taskbar:
 - hanging from the edge like the island, or floating
 - hidden while a window is maximised, always, or never
 
+In **Settings, Behaviour**, adjust the wait after leaving the dock and the
+show and hide animation durations independently. Zero skips that step.
+
 Drag apps to reorder them. Drop a file on an app to open it there.
 Right-click the Start button for Windows' quick links menu (as Win+X), and an
 app for its Jump List (recent items and tasks), plus **End task** when it is on in Windows' settings. To get

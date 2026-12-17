@@ -1297,6 +1297,18 @@ mod tests {
         assert!(r.w > W - SIDEBAR_W - 2.0 * PAD - 1.0 && r.h >= ROW_H, "{r:?}");
     }
 
+    #[test]
+    #[ignore = "offscreen timing controls in Chinese"]
+    fn picture_behaviour_timing() {
+        use crate::i18n::{Lang, set};
+        set(Lang::ZhCn);
+        let hits = drawn("behaviour-zh", &view("Behaviour", Pointer::default()));
+        set(Lang::En);
+        let sliders: Vec<_> = hits.iter().filter(|(_, h)| matches!(h, Hit::Slider(..))).collect();
+        assert_eq!(sliders.len(), 6);
+        assert!(sliders.iter().all(|(r, _)| r.y >= 0.0 && r.y + r.h <= H));
+    }
+
     /// Run with NP_SHOTS set to look at them.
     /// Long and non-Latin text in the Settings window. Run alone with NP_SHOTS
     /// set: it changes the app's language while it draws.

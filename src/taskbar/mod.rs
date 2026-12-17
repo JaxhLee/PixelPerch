@@ -164,7 +164,7 @@ enum Deferred {
     Shutdown,
     Clock,
     /// A dock's resize animation ended (its raw HWND).
-    AnimDone(isize),
+    AnimDone(isize, usize),
     /// Windows reported a battery or power source change.
     Battery,
     /// The microphone was muted or unmuted, or is another one now.
@@ -357,7 +357,7 @@ fn run(job: Deferred) {
         Deferred::Displays => slot.iter_mut().for_each(Host::on_displays_changed),
         Deferred::Shutdown => drop(slot.take()),
         Deferred::Clock => slot.iter_mut().for_each(Host::tick),
-        Deferred::AnimDone(key) => slot.iter_mut().for_each(|h| h.on_anim_done(key)),
+        Deferred::AnimDone(key, slide) => slot.iter_mut().for_each(|h| h.on_anim_done(key, slide)),
         Deferred::Battery => slot.iter_mut().for_each(Host::refresh_battery),
         Deferred::Mic => slot.iter_mut().for_each(Host::refresh_mic),
         Deferred::Sound(now) => slot.iter_mut().for_each(|h| h.refresh_sound(now)),
@@ -467,7 +467,7 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             return Some(LRESULT(0));
         }
         if msg == WM_APP_ANIM_DONE {
-            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::AnimDone(hwnd.0 as isize)));
+            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::AnimDone(hwnd.0 as isize, wp.0)));
             return Some(LRESULT(0));
         }
         if msg == WM_POWERBROADCAST && wp.0 as u32 == PBT_POWERSETTINGCHANGE {
@@ -1171,9 +1171,9 @@ impl Host {
     }
 
     /// The window follows a dock that finished shrinking.
-    fn on_anim_done(&mut self, key: isize) {
+    fn on_anim_done(&mut self, key: isize, slide: usize) {
         let Some(i) = self.bars.iter().position(|b| b.hwnd.0 as isize == key) else { return };
-        match self.bars[i].finish_shrink() {
+        match self.bars[i].finish_shrink(slide) {
             Ok(true) => self.redraw(i),
             Ok(false) => {}
             Err(e) => log::debug(&format!("taskbar resize failed: {e}")),
@@ -1257,6 +1257,7 @@ impl Host {
             }
             WM_MOUSEMOVE => {
                 let (x, y) = point(lp);
+                self.bars[i].hiding.cancel_hide();
                 // Whatever the pointer is over, its leaving is heard (a part
                 // also asks for the hover; this leaves that be).
                 track_leave(self.bars[i].hwnd, TME_LEAVE);
@@ -1268,7 +1269,10 @@ impl Host {
                 }
                 self.set_hover(i, self.bars[i].hit(x, y));
             }
-            WM_MOUSELEAVE => self.on_bar_left(i),
+            WM_MOUSELEAVE => {
+                self.on_bar_left(i);
+                self.on_away_timer(i);
+            }
             WM_MOUSEHOVER => self.on_bar_hover(i),
             WM_LBUTTONDBLCLK => {
                 let (x, y) = point(lp);
@@ -1317,7 +1321,7 @@ impl Host {
             }
             WM_TIMER if wp.0 == TIMER_CLOCK => self.tick(),
             WM_TIMER if wp.0 == TIMER_FADE => self.drop_faded(),
-            WM_APP_ANIM_DONE => self.on_anim_done(hwnd.0 as isize),
+            WM_APP_ANIM_DONE => self.on_anim_done(hwnd.0 as isize, wp.0),
             WM_APP_TASKS => self.on_window(wp.0 as isize),
             WM_POWERBROADCAST if wp.0 as u32 == PBT_POWERSETTINGCHANGE => self.refresh_battery(),
 

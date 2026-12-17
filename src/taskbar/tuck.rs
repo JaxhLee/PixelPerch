@@ -26,7 +26,8 @@ pub(super) const TIMER_AWAY: usize = 4;
 /// How long the pointer must push before the dock comes (a pointer only
 /// passing along the edge doesn't call it).
 const EDGE_MS: u32 = 120;
-const AWAY_MS: u32 = 250;
+/// Fallback for external menus and missed leave notifications.
+const IDLE_CHECK_MS: u32 = 250;
 
 /// The desktop (there are small helper windows of its class too).
 fn is_whole_desktop(hwnd: HWND) -> bool {
@@ -207,7 +208,7 @@ impl Host {
             let hwnd = Some(self.bars[i].hwnd);
             unsafe {
                 if next.watching() {
-                    SetTimer(hwnd, TIMER_AWAY, AWAY_MS, None);
+                    SetTimer(hwnd, TIMER_AWAY, IDLE_CHECK_MS, None);
                 } else {
                     let _ = KillTimer(hwnd, TIMER_AWAY);
                 }
@@ -220,7 +221,7 @@ impl Host {
             // Drawn before it slides in: it may be out of date.
             let ready = self.bars[i].open_up();
             self.redraw(i);
-            ready.and_then(|_| self.bars[i].slide_in())
+            ready.and_then(|_| self.bars[i].slide_in(self.cfg.show_duration()))
         } else {
             self.tip.hide();
             self.close_peek();
@@ -228,7 +229,7 @@ impl Host {
             if self.flyout.as_ref().is_some_and(|f| f.bar == i) {
                 self.close_flyout();
             }
-            self.bars[i].put_away(was.place())
+            self.bars[i].put_away(was.place(), self.cfg.hide_duration())
         };
         if let Err(e) = done {
             log::debug(&format!("taskbar hide failed: {e}"));
@@ -263,7 +264,14 @@ impl Host {
     }
 
     pub(super) fn on_away_timer(&mut self, i: usize) {
-        let next = self.bars[i].hiding.look(self.in_use(i));
+        let hiding = self.bars[i].hiding;
+        if !hiding.watching() { return; }
+        let (next, remaining) = hiding.look(self.in_use(i), super::buttons::now_ms(), self.cfg.hide_delay());
+        if next.watching() {
+            unsafe {
+                SetTimer(Some(self.bars[i].hwnd), TIMER_AWAY, remaining.unwrap_or(IDLE_CHECK_MS), None);
+            }
+        }
         self.apply_hiding(i, next);
     }
 }

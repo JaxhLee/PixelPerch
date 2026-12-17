@@ -279,6 +279,8 @@ pub struct Bar {
     pub hiding: Hiding,
     /// Sliding into its edge; the window becomes a strip when it ends.
     tucking: bool,
+    /// Match completions to the current slide, even after rapid reversals.
+    slide_id: usize,
     /// The pointer is pushing against its edge; `TIMER_EDGE` runs.
     pub edge_touched: bool,
     pub side: Side,
@@ -380,6 +382,10 @@ fn bump(lens: &Lens) -> f32 {
     BUMP * lens.swell() / Lens::full(0.0).swell()
 }
 
+fn matches_completion(tucking: bool, current: usize, completed: usize) -> bool {
+    if tucking { completed != 0 && completed == current } else { completed == 0 }
+}
+
 /// Whether the dock, gone down to `dock`, stays in its `window`: moving a
 /// window and the glass's new place inside it reach the screen a frame
 /// apart, and the dock jumped.
@@ -442,6 +448,7 @@ impl Bar {
             clipped: None,
             hiding: Hiding::default(),
             tucking: false,
+            slide_id: 0,
             edge_touched: false,
             side,
             thick,
@@ -576,7 +583,7 @@ impl Bar {
 
     /// From its place to just past its edge (px).
     fn way_out(&self) -> Vector2 {
-        let t = ((self.thick + self.edge_gap()) * self.monitor.scale).ceil();
+        let t = ((self.thick + rest_swell() + self.edge_gap()) * self.monitor.scale).ceil();
         match self.side {
             Side::Left => Vector2 { x: -t, y: 0.0 },
             Side::Right => Vector2 { x: t, y: 0.0 },
@@ -592,19 +599,20 @@ impl Bar {
         self.dock.map_or(Ok(()), |d| self.jump_to(d))
     }
 
-    pub fn slide_in(&self) -> Result<()> {
-        self.visual.slide(ZERO, 1.0, false)
+    pub fn slide_in(&self, ms: u32) -> Result<()> {
+        self.visual.slide(ZERO, 1.0, ms, 0)
     }
 
     /// Off to where `hiding` says, coming from `was`.
-    pub fn put_away(&mut self, was: Place) -> Result<()> {
+    pub fn put_away(&mut self, was: Place, ms: u32) -> Result<()> {
         self.lens = Lens::default();
         if let Some(rest) = self.rest.filter(|r| self.dock.is_some_and(|d| d != *r)) {
             self.jump_to(rest)?;
         }
-        let slides = was == Place::Out && self.hiding.place() == Place::Tucked;
+        let slides = ms > 0 && was == Place::Out && self.hiding.place() == Place::Tucked;
         self.tucking = slides;
-        self.visual.slide(self.way_out(), 0.0, slides)?;
+        self.slide_id = self.slide_id.wrapping_add(1).max(1);
+        self.visual.slide(self.way_out(), 0.0, if slides { ms } else { 0 }, if slides { self.slide_id } else { 0 })?;
         match self.dock {
             Some(d) if !slides => self.set_window(d),
             _ => Ok(()),
@@ -643,7 +651,8 @@ impl Bar {
 
     /// After a shrink's animation: the window follows the dock. Returns
     /// whether it moved (and so needs a redraw).
-    pub fn finish_shrink(&mut self) -> Result<bool> {
+    pub fn finish_shrink(&mut self, slide: usize) -> Result<bool> {
+        if !matches_completion(self.tucking, self.slide_id, slide) { return Ok(false); }
         if std::mem::take(&mut self.tucking) {
             self.shrinking = false;
             return self.dock.map_or(Ok(false), |d| self.jump_to(d).map(|_| false));
@@ -1468,6 +1477,15 @@ mod tests {
         let win = RectI { left: 10, top: 447, right: 70, bottom: 633 };
         let cell = RectF { x: 0.0, y: 50.0, w: 48.0, h: 44.0 };
         assert_eq!(cell_on_screen(win, cell, 1.25), RectI { left: 10, top: 510, right: 70, bottom: 565 });
+    }
+
+    #[test]
+    fn a_late_animation_cannot_hide_a_dock_that_has_reopened() {
+        assert!(!matches_completion(false, 1, 1));
+        assert!(!matches_completion(true, 2, 1));
+        assert!(!matches_completion(true, 2, 0));
+        assert!(matches_completion(true, 2, 2));
+        assert!(matches_completion(false, 2, 0));
     }
 
     #[test]

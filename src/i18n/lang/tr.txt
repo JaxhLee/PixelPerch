@@ -189,7 +189,7 @@ How fast the dock moves	Dock'un ne kadar hızlı hareket ettiği
 How large the app icons are	Uygulama simgelerinin boyutu
 How long the pointer rests before it opens	Açılmadan önce işaretçinin ne kadar bekleyeceği
 How long volume, caps lock… popups stay	Ses düzeyi, Caps Lock… açılır pencerelerinin ekranda kalma süresi
-How quickly the island opens and closes	Adanın ne kadar hızlı açılıp kapandığı
+How quickly the island and taskbar appear	Ada ve görev çubuğunun görünme hızı
 How thick the dock is	Dock'un kalınlığı
 How thick the line is over maximised windows	Ekranı kaplayan pencerelerin üstündeki çizginin kalınlığı
 Icon size	Simge boyutu
@@ -479,7 +479,10 @@ Task Manager	Görev Yöneticisi
 Task Manager order	Görev Yöneticisi sırası
 Task Manager rows	Görev Yöneticisi satırları
 Taskbar	Görev çubuğu
+Taskbar hide animation	Görev çubuğu gizleme süresi
+Taskbar hide delay	Görev çubuğunu gizleme gecikmesi
 Taskbar settings	Görev çubuğu ayarları
+Taskbar show animation	Görev çubuğu gösterme süresi
 Tasks	Görevler
 Temperature	Sıcaklık
 Text	Metin

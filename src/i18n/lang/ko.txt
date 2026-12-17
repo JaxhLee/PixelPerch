@@ -181,7 +181,7 @@ How fast the dock moves	독이 움직이는 속도
 How large the app icons are	앱 아이콘 크기
 How long the pointer rests before it opens	열리기 전 포인터를 올려 둘 시간
 How long volume, caps lock… popups stay	볼륨, Caps Lock… 팝업이 표시되는 시간
-How quickly the island opens and closes	아일랜드가 열리고 닫히는 속도
+How quickly the island and taskbar appear	아일랜드와 작업 표시줄의 표시 속도
 How thick the dock is	독 두께
 How thick the line is over maximised windows	최대화된 창 위에 표시되는 선의 두께
 Icon size	아이콘 크기
@@ -457,7 +457,10 @@ Task Manager	작업 관리자
 Task Manager order	작업 관리자 정렬
 Task Manager rows	작업 관리자 행 수
 Taskbar	작업 표시줄
+Taskbar hide animation	작업 표시줄 숨김 애니메이션
+Taskbar hide delay	작업 표시줄 숨김 지연
 Taskbar settings	작업 표시줄 설정
+Taskbar show animation	작업 표시줄 표시 애니메이션
 Tasks	작업
 Temperature	온도
 Text	텍스트

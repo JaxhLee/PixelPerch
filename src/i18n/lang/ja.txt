@@ -181,7 +181,7 @@ How fast the dock moves	ドックが動く速さ
 How large the app icons are	アプリ アイコンの大きさ
 How long the pointer rests before it opens	開くまでポインターを置いておく時間
 How long volume, caps lock… popups stay	音量や Caps Lock などのポップアップの表示時間
-How quickly the island opens and closes	アイランドが開閉する速さ
+How quickly the island and taskbar appear	アイランドとタスクバーの表示速度
 How thick the dock is	ドックの太さ
 How thick the line is over maximised windows	最大化ウィンドウ上での線の太さ
 Icon size	アイコンのサイズ
@@ -457,7 +457,10 @@ Task Manager	タスク マネージャー
 Task Manager order	タスク マネージャーの並び順
 Task Manager rows	タスク マネージャーの行数
 Taskbar	タスクバー
+Taskbar hide animation	タスクバーの非表示アニメーション
+Taskbar hide delay	タスクバーを隠すまでの待ち時間
 Taskbar settings	タスクバーの設定
+Taskbar show animation	タスクバーの表示アニメーション
 Tasks	タスク
 Temperature	温度
 Text	テキスト

@@ -181,7 +181,7 @@ How fast the dock moves	Как быстро движется док
 How large the app icons are	Размер значков приложений
 How long the pointer rests before it opens	Сколько держать указатель до открытия
 How long volume, caps lock… popups stay	Сколько видны окна громкости, Caps Lock…
-How quickly the island opens and closes	Как быстро остров открывается и закрывается
+How quickly the island and taskbar appear	Скорость появления острова и панели задач
 How thick the dock is	Толщина дока
 How thick the line is over maximised windows	Толщина линии над развернутыми окнами
 Icon size	Размер значков
@@ -457,7 +457,10 @@ Task Manager	Диспетчер задач
 Task Manager order	Порядок в диспетчере задач
 Task Manager rows	Строки диспетчера задач
 Taskbar	Панель задач
+Taskbar hide animation	Скрытие панели задач
+Taskbar hide delay	Задержка скрытия панели задач
 Taskbar settings	Параметры панели задач
+Taskbar show animation	Появление панели задач
 Tasks	Задачи
 Temperature	Температура
 Text	Текст

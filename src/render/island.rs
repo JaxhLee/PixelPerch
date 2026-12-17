@@ -96,8 +96,6 @@ const POP_IN_MS: i64 = 140;
 const POP_OUT_MS: i64 = 120;
 /// The shortest an animation can be.
 const AT_ONCE: TimeSpan = TimeSpan { duration: 10_000 };
-/// A sliding dock's fade.
-const SLIDE_FADE_MS: i64 = 200;
 
 /// Puts a property somewhere at once. Setting it plainly is ignored while a
 /// spring still moves it, even after `StopAnimation`: it stays wherever the
@@ -474,26 +472,36 @@ impl IslandVisual {
         Ok(())
     }
 
-    /// Springs the whole visual to `by` px from its place, fading to
-    /// `opacity`. With `notify`, `WM_APP_ANIM_DONE` is posted when it
-    /// settles.
-    pub fn slide(&self, by: Vector2, opacity: f32, notify: bool) -> Result<()> {
+    /// Slide and fade the dock in the same time. A nonzero id identifies
+    /// the hide that can shrink its window to the edge strip.
+    pub fn slide(&self, by: Vector2, opacity: f32, ms: u32, id: usize) -> Result<()> {
         let c = &self.dev_compositor;
         let to = Vector3 { x: by.x, y: by.y, z: 0.0 };
+        let offset = HSTRING::from("Offset");
+        let alpha = HSTRING::from("Opacity");
+        if ms == 0 {
+            self.root.StopAnimation(&offset)?;
+            self.root.StopAnimation(&alpha)?;
+            self.root.SetOffset(to)?;
+            self.root.SetOpacity(opacity)?;
+            return Ok(());
+        }
+        let motion = c.CreateVector3KeyFrameAnimation()?;
+        motion.InsertKeyFrame(1.0, to)?;
+        motion.SetDuration(TimeSpan { duration: i64::from(ms) * 10_000 })?;
         let batch = c.CreateScopedBatch(CompositionBatchTypes::Animation)?;
-        self.root.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, to)?)?;
-        self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, opacity, SLIDE_FADE_MS)?)?;
-        batch.End()?;
-        if notify {
+        if id != 0 {
             let hwnd = self.hwnd;
             batch.Completed(&TypedEventHandler::new(move |_, _| {
                 unsafe {
-                    let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_APP_ANIM_DONE, WPARAM(0), LPARAM(0));
+                    let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_APP_ANIM_DONE, WPARAM(id), LPARAM(0));
                 }
                 Ok(())
             }))?;
         }
-        Ok(())
+        self.root.StartAnimation(&offset, &motion)?;
+        self.root.StartAnimation(&alpha, &fade(c, 1.0, opacity, i64::from(ms))?)?;
+        batch.End()
     }
 
     /// Springs the whole visual in from `origin` (px, from the window's

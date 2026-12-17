@@ -583,6 +583,11 @@ pub struct TaskbarCfg {
     pub badges: bool,
     /// Icons grow under the pointer.
     pub zoom: bool,
+    /// Slide and fade together, independently of the spring speed.
+    pub show_ms: u32,
+    pub hide_ms: u32,
+    /// Time outside the dock before the hide animation starts.
+    pub hide_delay_ms: u32,
     /// How fast it moves.
     pub speed: BarSpeed,
     /// A thin strip at the end that shows the desktop.
@@ -646,6 +651,9 @@ impl Default for TaskbarCfg {
             tray: BarMonitors::Primary,
             badges: true,
             zoom: true,
+            show_ms: 200,
+            hide_ms: 200,
+            hide_delay_ms: 100,
             speed: BarSpeed::Normal,
             desktop: false,
             desktop_line: true,
@@ -686,6 +694,12 @@ impl TaskbarCfg {
     pub fn height_dip(&self) -> f32 {
         self.height.clamp(32.0, 72.0)
     }
+
+    pub fn show_duration(&self) -> u32 { self.show_ms.min(1000) }
+
+    pub fn hide_delay(&self) -> u32 { self.hide_delay_ms.min(2000) }
+
+    pub fn hide_duration(&self) -> u32 { self.hide_ms.min(1000) }
 
     /// How much larger than usual the app icons are drawn (1..=1.5).
     pub fn icon_scale(&self) -> f32 {
@@ -1069,6 +1083,25 @@ speed = \"quick\"
         assert_eq!((QuickButton::Always.shows(true), QuickButton::Never.shows(false)), (true, false));
         let always = parse("[taskbar]\nquick = \"always\"\n").unwrap().taskbar;
         assert_eq!(always.quick, QuickButton::Always);
+    }
+
+    #[test]
+    fn dock_hide_delay_is_separate_from_the_animation() {
+        assert_eq!(TaskbarCfg::default().hide_delay(), 100);
+        for (value, delay) in [(0, 0), (80, 80), (3000, 2000)] {
+            let c = parse(&format!("[taskbar]\nhide_delay_ms = {value}\nhide_ms = 60")).unwrap();
+            assert_eq!((c.taskbar.hide_delay(), c.taskbar.hide_duration()), (delay, 60));
+        }
+    }
+
+    #[test]
+    fn dock_animation_times_are_independent_and_allow_instant_changes() {
+        let cfg = TaskbarCfg::default();
+        assert_eq!((cfg.show_duration(), cfg.hide_duration()), (200, 200));
+        for (show, hide) in [(0, 100), (330, 0), (900, 2000)] {
+            let cfg = parse(&format!("[taskbar]\nshow_ms = {show}\nhide_ms = {hide}")).unwrap();
+            assert_eq!((cfg.taskbar.show_duration(), cfg.taskbar.hide_duration()), (show, hide.min(1000)));
+        }
     }
 
     #[test]
