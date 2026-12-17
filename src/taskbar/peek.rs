@@ -4,6 +4,7 @@
 //! pointer rests on a button and closes it once the pointer has left both.
 
 use std::sync::Once;
+use std::time::{Duration, Instant};
 
 use windows::Foundation::Numerics::Vector2;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -166,6 +167,99 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
 }
 
+/// A temporary, click-through DWM view. The original window keeps its
+/// position, activation and minimised state throughout the preview.
+struct Live {
+    hwnd: HWND,
+    thumb: Option<Thumb>,
+    bounds: RectI,
+}
+
+fn preview_bounds(source: HWND) -> Option<RectI> {
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED};
+    if !super::winwatch::is_minimised(source.0 as isize) {
+        return super::tuck::rect_of(source);
+    }
+    let mut place = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+    unsafe { GetWindowPlacement(source, &mut place) }.ok()?;
+    let r = place.rcNormalPosition;
+    let mut rect = RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    if let Some(mon) = crate::monitors::enumerate().into_iter().find(|m| m.rect.contains((r.left + r.right) / 2, (r.top + r.bottom) / 2))
+        && let Some(work) = crate::monitors::work_area(mon.rect)
+    {
+        if place.flags.contains(WPF_RESTORETOMAXIMIZED) { return Some(work); }
+        let (dx, dy) = (work.left - mon.rect.left, work.top - mon.rect.top);
+        rect.left += dx;
+        rect.right += dx;
+        rect.top += dy;
+        rect.bottom += dy;
+    }
+    Some(rect)
+}
+
+impl Live {
+    /// Register and place the replacement before releasing the old picture.
+    fn replace_source(&mut self, source: HWND) -> bool {
+        let Some(next) = Thumb::new(self.hwnd, source) else { return false };
+        let r = self.bounds;
+        if next.place(RECT { left: 0, top: 0, right: r.width(), bottom: r.height() }).is_err() { return false; }
+        self.thumb = Some(next);
+        true
+    }
+
+    fn open(popup: HWND, source: HWND, r: RectI) -> Option<Self> {
+        use windows::Win32::Foundation::COLORREF;
+        use windows::Win32::UI::WindowsAndMessaging::{LWA_ALPHA, SetLayeredWindowAttributes, WS_EX_LAYERED, WS_EX_TRANSPARENT};
+        if r.width() <= 0 || r.height() <= 0 || r.left <= -32000 || r.top <= -32000 { return None; }
+        let ex = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT;
+        unsafe {
+            let hwnd = CreateWindowExW(ex, CLASS, w!(""), WS_POPUP, r.left, r.top, r.width(), r.height(), None, None, Some(GetModuleHandleW(None).ok()?.into()), None).ok()?;
+            let mut live = Self { hwnd, thumb: None, bounds: r };
+            SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA).ok()?;
+            if !live.replace_source(source) { return None; }
+            SetWindowPos(hwnd, Some(popup), 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE).ok()?;
+            Some(live)
+        }
+    }
+}
+
+impl Drop for Live {
+    fn drop(&mut self) {
+        self.thumb.take();
+        unsafe { let _ = DestroyWindow(self.hwnd); }
+    }
+}
+
+/// Only the first card waits. Crossing a gap or an X keeps the last
+/// picture until another card is ready or the pointer leaves the popup.
+#[derive(Default)]
+struct PreviewSession {
+    pending: Option<(isize, Instant)>,
+    current: Option<isize>,
+    foreground: Option<isize>,
+}
+
+impl PreviewSession {
+    fn hover(&mut self, window: Option<isize>, now: Instant) -> Option<isize> {
+        let Some(h) = window else {
+            self.pending = None;
+            return None;
+        };
+        if let Some(current) = self.current {
+            return (current != h).then_some(h);
+        }
+        self.pending = Some((h, now));
+        None
+    }
+
+    fn due(&mut self, now: Instant) -> Option<isize> {
+        let (h, since) = self.pending?;
+        if now.duration_since(since) < Duration::from_millis(180) { return None; }
+        self.pending = None;
+        Some(h)
+    }
+}
+
 /// The previews on screen.
 pub struct Peek {
     pub hwnd: HWND,
@@ -178,6 +272,8 @@ pub struct Peek {
     pub rect: RectI,
     pub windows: Vec<isize>,
     pub hover: Option<PeekHit>,
+    session: PreviewSession,
+    live: Option<Live>,
     pub tracking: bool,
     /// Looks in a row that found the pointer elsewhere.
     pub away: u32,
@@ -238,6 +334,8 @@ impl Peek {
             rect,
             windows: of.windows,
             hover: None,
+            session: PreviewSession::default(),
+            live: None,
             tracking: false,
             away: 0,
             cards,
@@ -290,6 +388,54 @@ impl Peek {
         hit(&self.cards, x as f32 / self.scale, y as f32 / self.scale)
     }
 
+    pub fn cancel_live(&mut self) {
+        self.session = PreviewSession::default();
+        self.live = None;
+    }
+
+    fn preview(&mut self, h: isize) {
+        let front = super::winwatch::foreground();
+        if crate::monitors::game_holds_screen() || (self.session.current.is_some() && front != self.session.foreground) {
+            self.cancel_live();
+            return;
+        }
+        if front == Some(h) {
+            // The foreground needs no copy, but the next card still switches immediately.
+            self.live = None;
+        } else {
+            let source = HWND(h as *mut _);
+            let Some(bounds) = preview_bounds(source) else { self.cancel_live(); return };
+            if let Some(live) = self.live.as_mut().filter(|l| l.bounds == bounds) {
+                if !live.replace_source(source) { self.cancel_live(); return; }
+            } else {
+                // Show the new overlay first, then drop the old one.
+                let next = Live::open(self.hwnd, source, bounds);
+                if next.is_none() { self.cancel_live(); return; }
+                self.live = next;
+            }
+        }
+        self.session.current = Some(h);
+        self.session.foreground = front;
+    }
+
+    pub fn arm_live(&mut self, hit: Option<PeekHit>) {
+        let target = match hit {
+            Some(PeekHit::Open(i)) => self.windows.get(i).copied(),
+            _ => None,
+        };
+        if let Some(h) = self.session.hover(target, Instant::now()) {
+            self.preview(h);
+        }
+    }
+
+    pub fn tick_live(&mut self, inside: bool) {
+        if !inside || (self.session.current.is_some() && self.session.foreground != super::winwatch::foreground()) {
+            self.cancel_live();
+        } else if let Some(h) = self.session.due(Instant::now()) {
+            self.preview(h);
+        }
+    }
+
     /// Lights up the card, or its close button, under the pointer.
     pub fn show_hover(&mut self, theme: &Theme) {
         let r = match self.hover {
@@ -308,6 +454,7 @@ impl Peek {
 
 impl Drop for Peek {
     fn drop(&mut self) {
+        self.cancel_live();
         self.thumbs.clear();
         unsafe {
             let _ = DestroyWindow(self.hwnd);
@@ -320,6 +467,59 @@ mod tests {
     use super::*;
 
     const SCREEN: RectI = RectI { left: 0, top: 0, right: 1920, bottom: 1080 };
+
+    #[test]
+    #[ignore = "needs a Windows compositor and two hidden windows"]
+    fn a_live_thumbnail_can_be_registered_without_activating_either_window() {
+        let before = super::super::winwatch::foreground();
+        register_class();
+        unsafe {
+            let ex = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP;
+            let create = |class| CreateWindowExW(ex, class, w!(""), WS_POPUP, 0, 0, 120, 80, None, None, Some(GetModuleHandleW(None).unwrap().into()), None).unwrap();
+            let source = create(w!("STATIC"));
+            let dest = create(CLASS);
+            let other = create(w!("STATIC"));
+            let mut live = Live { hwnd: dest, thumb: None, bounds: RectI { left: 0, top: 0, right: 120, bottom: 80 } };
+            assert!(live.replace_source(source));
+            assert!(live.replace_source(other));
+            assert!(live.replace_source(source));
+            assert_eq!(live.hwnd, dest);
+            drop(live);
+            let _ = DestroyWindow(source);
+            let _ = DestroyWindow(other);
+            assert_eq!(before, super::super::winwatch::foreground());
+        }
+    }
+
+    #[test]
+    fn crossing_a_gap_switches_directly_even_from_the_foreground_card() {
+        let mut session = PreviewSession::default();
+        let now = Instant::now();
+        assert_eq!(session.hover(Some(10), now), None);
+        assert_eq!(session.due(now + Duration::from_millis(179)), None);
+        assert_eq!(session.due(now + Duration::from_millis(180)), Some(10));
+        session.current = Some(10);
+        session.foreground = Some(10);
+        assert_eq!(session.hover(None, now), None);
+        assert_eq!(session.current, Some(10));
+        assert_eq!(session.hover(Some(20), now), Some(20));
+        session.current = Some(20);
+        assert_eq!(session.hover(Some(10), now), Some(10));
+        assert_eq!(session.due(now + Duration::from_secs(1)), None);
+    }
+
+    #[test]
+    fn moving_before_the_first_preview_never_opens_the_previous_card() {
+        let mut session = PreviewSession::default();
+        let now = Instant::now();
+        session.hover(Some(10), now);
+        session.hover(Some(20), now + Duration::from_millis(100));
+        assert_eq!(session.due(now + Duration::from_millis(200)), None);
+        assert_eq!(session.due(now + Duration::from_millis(280)), Some(20));
+        session.hover(Some(30), now);
+        session.hover(None, now);
+        assert_eq!(session.due(now + Duration::from_secs(1)), None);
+    }
 
     #[test]
     fn cards_run_along_the_dock_without_touching() {

@@ -231,6 +231,9 @@ Windows' taskbar:
 - hanging from the edge like the island, or floating
 - hidden while a window is maximised, always, or never
 
+Rest on a thumbnail to see a live preview without changing focus.
+Move between cards to switch previews, or click to activate the window.
+
 Drag apps to reorder them. Drop a file on an app to open it there.
 Right-click the Start button for Windows' quick links menu (as Win+X), and an
 app for its Jump List (recent items and tasks), plus **End task** when it is on in Windows' settings. To get

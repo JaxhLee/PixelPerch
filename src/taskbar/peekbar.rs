@@ -176,7 +176,13 @@ impl Host {
 
     pub(super) fn on_peek_timer(&mut self, i: usize) {
         if let Some(p) = &mut self.peek {
-            p.away = if pointer_in(p.rect) || pointer_in(p.anchor) { 0 } else { p.away + 1 };
+            if p.bar != i {
+                unsafe { let _ = KillTimer(Some(self.bars[i].hwnd), TIMER_PEEK); }
+                return;
+            }
+            let inside = pointer_in(p.rect);
+            p.tick_live(inside);
+            p.away = if inside || pointer_in(p.anchor) { 0 } else { p.away + 1 };
             if p.away < AWAY_LOOKS {
                 return;
             }
@@ -201,12 +207,14 @@ impl Host {
                 let hit = p.hit(x, y);
                 if hit != p.hover {
                     p.hover = hit;
+                    p.arm_live(hit);
                     p.show_hover(&theme);
                 }
             }
             WM_MOUSELEAVE => {
                 p.tracking = false;
                 p.hover = None;
+                p.cancel_live();
                 p.show_hover(&theme);
             }
             WM_LBUTTONUP | WM_MBUTTONUP => match p.hit(x, y) {
