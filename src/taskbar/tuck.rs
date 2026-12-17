@@ -181,10 +181,23 @@ impl Host {
         let mut next = self.screens.clone();
         next.extend(now);
         next.retain(|h, _| self.tasks.window(*h).is_some());
+        // A window already minimised at startup was absent from the visible
+        // list. Windows still knows its monitor from its restored position.
+        if self.apart() {
+            for h in self.tasks.handles() {
+                if !next.get(&h).is_some_and(|id| self.bars.iter().any(|b| b.monitor.id == *id))
+                    && let Some((id, _)) = see(HWND(h as *mut _))
+                {
+                    next.insert(h, id);
+                }
+            }
+        }
         if next != self.screens {
             self.screens = next;
             if self.apart() {
                 self.redraw_all();
+                self.refresh_peek();
+                self.refresh_flyout();
             }
         }
     }

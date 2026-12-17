@@ -384,6 +384,11 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
         && Some(h.mode) == want
         && same_bars(&h.cfg, &cfg.taskbar)
     {
+        if h.cfg.apps != cfg.taskbar.apps {
+            h.close_peek();
+            h.close_flyout();
+            h.hover = None;
+        }
         let pins_changed = h.cfg.pinned != cfg.taskbar.pinned;
         h.cfg = cfg.taskbar.clone();
         PACE.with(|p| p.set(h.cfg.speed.pace()));

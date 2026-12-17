@@ -410,9 +410,13 @@ impl Host {
         if !self.apart() {
             return self.tasks.groups().to_vec();
         }
-        let id = &self.bars[i].monitor.id;
-        // A window not placed yet shows everywhere rather than nowhere.
-        tasks::on_screen(self.tasks.groups(), |w| self.screens.get(&w).is_none_or(|s| s == id))
+        let main = self.main_bar();
+        self.tasks.on_screen(main == Some(i), |w| self.window_bar(w).or(main) == Some(i))
+    }
+
+    fn window_bar(&self, hwnd: isize) -> Option<usize> {
+        let id = self.screens.get(&hwnd)?;
+        self.bars.iter().position(|b| b.monitor.id == *id)
     }
 
     /// The ids (lower case) an app's notifications can carry.
@@ -880,8 +884,8 @@ impl Host {
         self.redraw_all();
     }
 
-    fn group_windows(&self, key: &str) -> Vec<isize> {
-        self.tasks.groups().iter().find(|g| g.key == key).map(|g| g.windows.iter().take(MAX_ROWS).copied().collect()).unwrap_or_default()
+    fn group_windows(&self, i: usize, key: &str) -> Vec<isize> {
+        self.bar_groups(i).into_iter().find(|g| g.key == key).map(|g| g.windows.into_iter().take(MAX_ROWS).collect()).unwrap_or_default()
     }
 
     /// A click on an app with several windows: opens its list, or closes it
@@ -903,7 +907,7 @@ impl Host {
 
     /// Opens (or replaces) the windows list of app `key`.
     fn show_windows_flyout(&mut self, i: usize, key: &str, anchor: RectI) {
-        let rows = self.group_windows(key);
+        let rows = self.group_windows(i, key);
         if rows.is_empty() {
             self.close_flyout();
             return;
@@ -962,7 +966,7 @@ impl Host {
     pub(super) fn refresh_flyout(&mut self) {
         let Some(f) = &self.flyout else { return };
         let FlyoutKind::Windows(key) = &f.flyout.kind else { return };
-        let rows = self.group_windows(key);
+        let rows = self.group_windows(f.bar, key);
         if rows == f.rows {
             self.draw_windows_flyout(f);
         } else if rows.len() < 2 {
@@ -1105,7 +1109,7 @@ impl Host {
     }
 
     /// `HSHELL_GETMINRECT`: a window is minimising; it animates into its
-    /// app's button on the first dock (or into "more").
+    /// app's button on its dock (or into "more").
     pub(super) fn min_rect(&self, lp: isize) -> LRESULT {
         let info = lp as *mut SHELLHOOKINFO;
         if info.is_null() {
@@ -1114,8 +1118,14 @@ impl Host {
         // SAFETY: for HSHELL_GETMINRECT, lParam is a SHELLHOOKINFO Windows
         // keeps alive for this call.
         let hwnd = unsafe { (*info).hwnd.0 as isize };
-        let Some(bar) = self.bars.first() else { return LRESULT(0) };
-        let Some(g) = self.tasks.group_of(hwnd) else { return LRESULT(0) };
+        let Some(i) = self.window_bar(hwnd).or_else(|| self.main_bar()) else { return LRESULT(0) };
+        let bar = &self.bars[i];
+        let group = if self.apart() {
+            self.bar_groups(i).iter().position(|g| g.windows.contains(&hwnd))
+        } else {
+            self.tasks.group_of(hwnd)
+        };
+        let Some(g) = group else { return LRESULT(0) };
         let part = if g < bar.shown_tasks() { BarHit::Task(g) } else { BarHit::More };
         let Some(r) = bar.part_on_screen(part) else { return LRESULT(0) };
         unsafe {
