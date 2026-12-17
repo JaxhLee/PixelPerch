@@ -180,6 +180,7 @@ enum Deferred {
     Shell(usize, isize),
     /// A window was cloaked or uncloaked.
     Window(isize),
+    PeekClick(isize, u32, isize),
     /// A flyout asked to close (its raw HWND).
     Close(isize),
     /// An app added, changed or removed a tray icon.
@@ -363,6 +364,13 @@ fn run(job: Deferred) {
         Deferred::Sound(now) => slot.iter_mut().for_each(|h| h.refresh_sound(now)),
         Deferred::Shell(code, lp) => slot.iter_mut().for_each(|h| h.on_shell(code, lp)),
         Deferred::Window(w) => slot.iter_mut().for_each(|h| h.on_window(w)),
+        Deferred::PeekClick(w, msg, lp) => {
+            if let Some(h) = slot.as_mut()
+                && h.peek.as_ref().is_some_and(|p| p.hwnd.0 as isize == w)
+            {
+                h.on_peek(msg, LPARAM(lp));
+            }
+        }
         Deferred::Close(w) => slot.iter_mut().for_each(|h| h.on_close(w)),
         Deferred::Tray => slot.iter_mut().for_each(Host::on_tray_changed),
         Deferred::Explorer => slot.iter_mut().for_each(Host::check_explorer),
