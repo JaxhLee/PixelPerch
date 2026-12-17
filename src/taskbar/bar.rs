@@ -231,6 +231,27 @@ pub struct BarScene {
     pub desktop_line: bool,
 }
 
+impl BarScene {
+    /// The clock is independent of the system tray. Remove controls before
+    /// layout so they leave neither empty slots nor invisible click targets.
+    pub(super) fn with_tray(mut self, show: bool) -> Self {
+        if !show {
+            self.tray.clear();
+            self.chevron = None;
+            self.mic = None;
+            self.lang = None;
+            self.battery = None;
+            self.net = None;
+            self.net_rates = None;
+            self.sound = None;
+            self.quick = false;
+            self.desktop = false;
+            self.desktop_line = false;
+        }
+        self
+    }
+}
+
 /// One app's button.
 pub struct TaskCell {
     pub icon: Option<ID2D1Bitmap1>,
@@ -661,6 +682,7 @@ impl Bar {
     /// nothing moves; a full draw each second made the button flicker.
     pub fn set_net_rates(&mut self, dev: &RenderDevice, text: &TextCache, theme: &Theme, rates: (f64, f64)) {
         let Some(scene) = &mut self.scene else { return };
+        if scene.net_rates.is_none() { return; }
         scene.net_rates = Some(rates);
         self.repaint(dev, text, theme);
     }
@@ -1339,6 +1361,29 @@ mod tests {
         assert_eq!(chevron_glyph(Side::Left, false), right);
         assert_eq!(chevron_glyph(Side::Left, true), left);
         assert_eq!(chevron_glyph(Side::Right, false), left);
+    }
+
+    #[test]
+    fn a_secondary_dock_without_a_tray_keeps_only_the_clock_after_apps() {
+        let make = || BarScene {
+            clock: Some(("16:00".into(), "17/12/2026".into())),
+            accent: Theme::default().accent, hover: None, search: true, start: true, start_logo: StartLogo::Accent,
+            mic: Some(Mic { muted: false, in_use: false }),
+            lang: Some(super::super::lang::LangLabel { lang: "ZHO".into(), region: "CN".into() }),
+            battery: Some((80, true)), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)),
+            sound: Some(Sound::of(0.5, false)), quick: true, tray: vec![None], chevron: Some(false),
+            desktop: true, desktop_line: true,
+            tasks: vec![TaskCell { icon: None, large: None, running: true, active: false, flashing: false, badge: None }],
+        };
+        let main = make().with_tray(true);
+        let second = make().with_tray(false);
+        assert!(main.mic.is_some() && main.quick && main.desktop && main.tray.len() == 1);
+        assert_eq!(second.clock, main.clock);
+        assert!(second.start && second.search && second.tasks.len() == 1);
+        assert!(second.tray.is_empty() && second.chevron.is_none());
+        assert!(second.mic.is_none() && second.lang.is_none() && second.battery.is_none());
+        assert!(second.net.is_none() && second.net_rates.is_none() && second.sound.is_none());
+        assert!(!second.quick && !second.desktop && !second.desktop_line);
     }
 
     #[test]

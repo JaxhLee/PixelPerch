@@ -785,7 +785,7 @@ impl Host {
             chevron,
             desktop: self.cfg.desktop,
             desktop_line: self.cfg.desktop_line,
-        }
+        }.with_tray(self.bar_has_tray(i))
     }
 
     /// Draws dock `i`; one that is tucked away is drawn when it comes out.
