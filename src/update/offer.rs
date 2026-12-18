@@ -76,7 +76,7 @@ fn signed_by(key: &str, text: &[u8], signature: &str) -> bool {
 /// The offer in `json`, if it is the project's own.
 fn believed(json: serde_json::Value) -> Option<Raw> {
     let r: Raw = serde_json::from_value(json).ok()?;
-    (r.size <= MAX_SIZE && signed_by(KEY, signed_text(&r).as_bytes(), &r.signature)).then_some(r)
+    (r.size <= MAX_SIZE && signed_by(KEY.trim(), signed_text(&r).as_bytes(), &r.signature)).then_some(r)
 }
 
 /// What became of a look at the newest release.
@@ -108,7 +108,7 @@ impl Offer {
 
 /// Made by sign-update.ps1 for a file with the words "not a program".
 #[cfg(test)]
-pub const SIGNED: &str = r#"{"version":"0.0.1","size":13,"sha256":"677c93aa613cf4ca6ad3b1083a7bbec27e691668a5eecb02e08a93ff55049589","signature":"442aa2c1b7df6d5315118b4d0398e1f618d26c39e3568541255d2645a19b5d632083260768b504a0c567cb53195d81cf2172eba748dd7de9ba6294ee71c54385"}"#;
+pub const SIGNED: &str = r#"{"version":"0.0.1","size":13,"sha256":"677c93aa613cf4ca6ad3b1083a7bbec27e691668a5eecb02e08a93ff55049589","signature":"fa9574dba9aa9c75c289747c0f79ef710fc12f210c96c117f4457ab85371732977f227a9ee8a53e296975cb60b09fb7b2a5641ce152c7b52d2e694683a452bf9"}"#;
 
 #[cfg(test)]
 mod tests {

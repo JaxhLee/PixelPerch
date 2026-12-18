@@ -267,6 +267,11 @@ is installed only on a click.
 
 ## Making a release
 
+The JaxhLee fork uses its own ECDSA update key and GitHub release feed
+starting at v1.3.1. Publish from the fork's customization branch and
+verify the destination repository before pushing tags. Never replace
+the key to recover from a missing local private key.
+
 1. Everything committed, tests green, on the branch that is pushed.
 2. The update key is in `..\PixelPerch-Keys\update-key.txt`, next to the
    repository, never inside it. **Never print, commit or upload it.** If it is
