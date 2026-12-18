@@ -21,7 +21,7 @@ pub fn is_open() -> bool {
     n > 0 && is_panel_class(&String::from_utf16_lossy(&buf[..n as usize]))
 }
 
-fn is_panel_class(name: &str) -> bool {
+pub(super) fn is_panel_class(name: &str) -> bool {
     name == CLASS
 }
 

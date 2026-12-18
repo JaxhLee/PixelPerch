@@ -24,7 +24,6 @@ use windows::core::{BOOL, PWSTR, w};
 
 use super::tasks::{TaskWindow, WinFacts, counts_as_task};
 use crate::events::WM_APP_TASKS;
-use crate::layout::RectI;
 use crate::taskmgr::sys::exe_path;
 
 /// `PKEY_AppUserModel_ID` (propkey.h), the app a window belongs to.
@@ -220,6 +219,7 @@ pub fn activate(h: isize) {
 pub enum ShellPanel {
     Start,
     Search,
+    Quick,
 }
 
 /// The panel a program path belongs to.
@@ -234,13 +234,22 @@ fn panel_of_exe(path: &str) -> Option<ShellPanel> {
 
 /// Start or Search, when one of them is the window in front.
 pub fn shell_panel_in_front() -> Option<ShellPanel> {
-    let front = unsafe { GetForegroundWindow() };
+    foreground().and_then(|handle| panel_for(HWND(handle as *mut _)))
+}
+
+pub(super) fn panel_for(front: HWND) -> Option<ShellPanel> {
     if front.is_invalid() {
         return None;
     }
     let mut pid = 0u32;
     unsafe { GetWindowThreadProcessId(front, Some(&mut pid)) };
-    panel_of_exe(&exe_path(pid)?)
+    let path = exe_path(pid)?;
+    if super::quick::is_panel_class(&class_of(front))
+        && path.rsplit('\\').next().is_some_and(|name| ["ShellHost.exe", "ShellExperienceHost.exe"].iter().any(|host| name.eq_ignore_ascii_case(host)))
+    {
+        return Some(ShellPanel::Quick);
+    }
+    panel_of_exe(&path)
 }
 
 /// Opens Windows' Search straight away, as Windows' own button does. Placed
@@ -262,21 +271,34 @@ pub fn close_search() {
     }
 }
 
-/// Moves Search, when it is in front, to `spot` (its new top-left, physical
-/// px). Windows keeps it there the next times it opens.
-pub fn move_search(spot: impl FnOnce(RectI) -> Option<(i32, i32)>) {
-    if shell_panel_in_front() != Some(ShellPanel::Search) {
-        return;
+pub(super) fn visible_start() -> Option<HWND> {
+    let mut previous = None;
+    while let Ok(window) = unsafe { FindWindowExW(None, previous, w!("Windows.UI.Core.CoreWindow"), None) } {
+        if window.is_invalid() || previous == Some(window) { break; }
+        previous = Some(window);
+        let mut cloaked = 0u32;
+        let visible = unsafe {
+            IsWindowVisible(window).as_bool()
+                && DwmGetWindowAttribute(window, DWMWA_CLOAKED, (&mut cloaked as *mut u32).cast(), size_of::<u32>() as u32).is_ok()
+                && cloaked == 0
+        };
+        if visible && panel_for(window) == Some(ShellPanel::Start) { return Some(window); }
     }
+    None
+}
+
+pub(super) fn move_panel(front: HWND, kind: ShellPanel, spot: (i32, i32), size: Option<(i32, i32)>) {
     unsafe {
-        let front = GetForegroundWindow();
-        let mut r = RECT::default();
-        if GetWindowRect(front, &mut r).is_err() {
+        let active = GetForegroundWindow();
+        let paired = kind == ShellPanel::Start && panel_for(active) == Some(ShellPanel::Search) && visible_start() == Some(front);
+        if (active != front && !paired) || panel_for(front) != Some(kind) || active != GetForegroundWindow() {
             return;
         }
-        let Some((x, y)) = spot(RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom }) else { return };
-        if let Err(e) = SetWindowPos(front, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) {
-            crate::log::debug(&format!("taskbar: search stays where it is: {e}"));
+        let mut flags = SWP_NOZORDER | SWP_NOACTIVATE;
+        if size.is_none() { flags |= SWP_NOSIZE; }
+        let (width, height) = size.unwrap_or_default();
+        if let Err(e) = SetWindowPos(front, None, spot.0, spot.1, width, height, flags) {
+            crate::log::debug(&format!("taskbar: could not place {kind:?}: {e}"));
         }
     }
 }

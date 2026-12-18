@@ -251,6 +251,11 @@ number is available. Rest over a
 thumbnail to preview its window without changing keyboard focus. Click to
 switch to it, or click the X to ask the app to close that window.
 
+With the dock on multiple screens, Start, Search and Windows Quick Settings
+open on the screen under the pointer. Moving the pointer after opening
+a panel leaves it on that screen. Windows Quick Settings opens above
+the Quick settings button on a bottom dock when that button is visible.
+
 Under **Quick settings button**, turn on **Use Windows Quick Settings**
 to open the Windows panel (Win+A) from that button. The battery and sound
 buttons keep their existing behaviour.

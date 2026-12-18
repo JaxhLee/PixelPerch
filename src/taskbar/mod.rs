@@ -14,6 +14,7 @@
 pub mod appbar;
 mod net;
 pub mod badges;
+mod panel_screen;
 pub mod bar;
 mod buttons;
 pub mod clock;
@@ -294,6 +295,7 @@ struct Host {
     tasks: TaskList,
     /// The window in front when last looked at.
     front: Option<isize>,
+    panel_screen: panel_screen::Placement,
     /// The app a language picked on the dock goes to.
     lang_target: isize,
     /// The bar (raw HWND) the shell hook reports to.
@@ -568,6 +570,7 @@ impl Host {
             power: Vec::new(),
             tasks: TaskList::new(),
             front: None,
+            panel_screen: panel_screen::Placement::default(),
             lang_target: 0,
             watching: None,
             icons: icons::IconCache::default(),
@@ -923,8 +926,10 @@ impl Host {
             t.ensure_first();
         }
         self.check_explorer();
+        if self.mode == Mode::Real {
+            self.panel_screen.place(&self.bars);
+        }
         self.refresh_hiding();
-        self.keep_search_clear();
         // Also called as the front window moves: the rest is only for a new one.
         let front = winwatch::foreground();
         if front != self.front {
@@ -936,20 +941,8 @@ impl Host {
         }
     }
 
-    /// Windows' Search, placed for Windows' hidden taskbar, would cover the
-    /// dock on its screen: it goes just clear of it.
-    fn keep_search_clear(&self) {
-        winwatch::move_search(|panel| {
-            let bar = self.bars.iter().find(|b| {
-                let m = b.monitor.rect;
-                panel.left < m.right && m.left < panel.right && panel.top < m.bottom && m.top < panel.bottom
-            })?;
-            let gap = (SEARCH_GAP_DIP * bar.monitor.scale).round() as i32;
-            geometry::clear_of(panel, bar.area, bar.side, gap)
-        });
-    }
-
     fn on_displays_changed(&mut self) {
+        self.panel_screen = panel_screen::Placement::default();
         let all = monitors::enumerate();
         let wanted = geometry::wanted_monitors(&all, self.cfg.monitors);
         let ids: Vec<String> = self.bars.iter().map(|b| b.monitor.id.clone()).collect();

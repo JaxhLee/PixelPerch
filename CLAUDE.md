@@ -89,6 +89,15 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
 
 - **Tray menu**: offer the other taskbar. Save the explicit destination
   and leave preview mode when the user chooses to switch.
+- **Shell panel placement**: `panel_screen.rs` uses foreground events to
+  place Start, Search and Windows Quick Settings on the pointer's screen.
+  Keep that choice through subsequent location and DPI events.
+  Centre the visible ControlCenterWindow region above the Quick button.
+  Its transparent host can extend above the screen. Preserve its size
+  and restore any part needed for the full native region.
+  SearchHost can hold focus while StartMenuExperienceHost draws a separate
+  workspace-sized window. Move the visible pair together and skip cloaked
+  windows. Bound DPI corrections to avoid a repositioning loop.
 - **Quick settings**: `[taskbar] quick_windows` selects Windows Quick
   Settings for the Quick button only. Battery and Sound still use `battery`.
 - **Behaviour**: `[taskbar] show_ms` and `hide_ms` set the slide and fade
