@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
 use windows::Win32::UI::Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_DOWN, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RIGHT, VK_UP};
 use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
 
@@ -20,7 +21,7 @@ use crate::log;
 use crate::net::url_encode;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::render::image::upload_pbgra;
-use crate::taskbar::pins;
+use crate::taskbar::{pins, tasks, winwatch};
 use crate::ui::field::Field;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
@@ -167,14 +168,122 @@ fn glyph_of(t: &Target) -> char {
     }
 }
 
+fn exe_file_name(path: &str) -> Option<&str> {
+    let name = path.rsplit(['\\', '/']).next()?;
+    (!name.is_empty()).then_some(name)
+}
+
+fn is_generic_host_exe(name: &str) -> bool {
+    matches!(
+        name.to_ascii_lowercase().as_str(),
+        "applicationframehost.exe"
+            | "explorer.exe"
+            | "rundll32.exe"
+            | "cmd.exe"
+            | "powershell.exe"
+            | "pwsh.exe"
+            | "conhost.exe"
+            | "wt.exe"
+            | "python.exe"
+            | "pythonw.exe"
+            | "java.exe"
+            | "javaw.exe"
+            | "msedgewebview2.exe"
+    )
+}
+
+/// The front-most running window matching an app's keys (tasks are in Z order).
+/// Falls back to exe matching when AUMIDs differ (common for desktop and
+/// Electron apps whose Start-menu id differs from their runtime AUMID), while
+/// keeping installed web apps matched strictly by their own AUMID.
+fn find_running_window(windows: &[tasks::TaskWindow], keys: &tasks::PinKeys, app_name: &str) -> Option<isize> {
+    if let Some(w) = windows.iter().find(|w| tasks::matches_pin(w, keys)) {
+        return Some(w.hwnd);
+    }
+    if keys.aumid.as_deref().is_some_and(tasks::is_web_app) {
+        return None;
+    }
+    if let Some(exe) = keys.exe.as_deref().filter(|s| !s.is_empty()) {
+        let by_exe = tasks::PinKeys { aumid: None, exe: Some(exe.to_string()) };
+        if let Some(w) = windows.iter().find(|w| tasks::matches_pin(w, &by_exe)) {
+            return Some(w.hwnd);
+        }
+        if let Some(fname) = exe_file_name(exe).filter(|f| !is_generic_host_exe(f))
+            && let Some(w) = windows.iter().find(|w| {
+                !w.aumid.as_deref().is_some_and(tasks::is_web_app)
+                    && exe_file_name(&w.exe).is_some_and(|wf| wf.eq_ignore_ascii_case(fname))
+            })
+        {
+            return Some(w.hwnd);
+        }
+    }
+    let trimmed = app_name.trim();
+    if trimmed.chars().count() >= 2 {
+        let low = trimmed.to_lowercase();
+        if let Some(w) = windows.iter().find(|w| {
+            !w.aumid.as_deref().is_some_and(tasks::is_web_app)
+                && !w.title.is_empty()
+                && w.title.to_lowercase() == low
+        }) {
+            return Some(w.hwnd);
+        }
+    }
+    None
+}
+
+fn app_keys(id: &str) -> tasks::PinKeys {
+    let mut keys = pins::keys_for(&format!("shell:AppsFolder\\{id}"));
+    if keys.exe.is_none() {
+        keys.exe = pins::program_of_app(id);
+    }
+    keys
+}
+
+fn launch_in_background(work: impl FnOnce() + Send + 'static) -> bool {
+    match std::thread::Builder::new().name("search-launch".into()).spawn(move || {
+        let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) }.is_ok();
+        work();
+        if com {
+            unsafe {
+                CoUninitialize();
+            }
+        }
+    }) {
+        Ok(_) => true,
+        Err(e) => {
+            log::debug(&format!("search launch thread failed: {e}"));
+            false
+        }
+    }
+}
+
+/// Brings an already-running window of `id` to the front, else launches it,
+/// all on a worker thread so pressing Enter never blocks the UI thread.
+fn open_app(id: &str, name: &str) -> bool {
+    if !pins::valid_app_id(id) {
+        return false;
+    }
+    let id = id.to_string();
+    let app_name = name.to_string();
+    launch_in_background(move || {
+        let keys = app_keys(&id);
+        let running = winwatch::enum_tasks();
+        if let Some(hwnd) = find_running_window(&running, &keys, &app_name) {
+            winwatch::activate(hwnd);
+        } else if !pins::launch_app(&id) {
+            log::debug(&format!("search app launch failed: {id}"));
+        }
+    })
+}
+
 /// False when it couldn't be opened.
-fn open(t: &Target) -> bool {
+fn open(t: &Target, name: &str) -> bool {
     unsafe {
         // What opens may come to the front.
         let _ = AllowSetForegroundWindow(ASFW_ANY);
     }
     match t {
-        Target::App(id) => return pins::launch_app(id),
+        Target::App(id) => return open_app(id, name),
         Target::File(path) => return pins::launch(path),
         Target::Page(address) => system::open(address),
         Target::Web(words) => system::open(&format!("{WEB}{}", url_encode(words))),
@@ -250,7 +359,7 @@ impl SearchPanel {
                 true
             }
             Target::Answer(answer) => copy_answer(answer, ctx.hwnd),
-            t => open(t),
+            t => open(t, &f.name),
         };
         self.selected = i;
         self.failed = !opened;
@@ -645,6 +754,34 @@ mod tests {
         s.look();
         assert_eq!(s.files, ["D:\\notes.txt"]);
         assert_eq!(s.asked, 2);
+    }
+
+    #[test]
+    fn running_window_matches_by_aumid_or_exe_in_z_order() {
+        let wins = vec![
+            tasks::TaskWindow { hwnd: 10, title: "Top".into(), aumid: Some("App.One".into()), exe: r"C:\Apps\one.exe".into() },
+            tasks::TaskWindow { hwnd: 20, title: "Older".into(), aumid: Some("App.One".into()), exe: r"C:\Apps\one.exe".into() },
+            tasks::TaskWindow { hwnd: 30, title: "WeChat".into(), aumid: Some("WeChat.Runtime".into()), exe: r"C:\Program Files\Tencent\WeChat\WeChat.exe".into() },
+            tasks::TaskWindow { hwnd: 40, title: "Edge".into(), aumid: Some("MSEdge".into()), exe: r"C:\Program Files\Edge\msedge.exe".into() },
+            tasks::TaskWindow { hwnd: 50, title: "YouTube".into(), aumid: Some("MSEdge._crx_youtube".into()), exe: r"C:\Program Files\Edge\msedge.exe".into() },
+            tasks::TaskWindow { hwnd: 60, title: "Host".into(), aumid: None, exe: r"C:\Windows\System32\python.exe".into() },
+        ];
+        let by_id = tasks::PinKeys { aumid: Some("app.one".into()), exe: None };
+        assert_eq!(find_running_window(&wins, &by_id, ""), Some(10));
+        let by_exe = tasks::PinKeys { aumid: Some("WeChat.Shortcut".into()), exe: Some(r"C:\Program Files\Tencent\WeChat\WeChat.exe".into()) };
+        assert_eq!(find_running_window(&wins, &by_exe, ""), Some(30));
+        let by_fname = tasks::PinKeys { aumid: Some("WeChat.Shortcut".into()), exe: Some(r"C:\Other\WeChat.exe".into()) };
+        assert_eq!(find_running_window(&wins, &by_fname, ""), Some(30));
+        let pwa = tasks::PinKeys { aumid: Some("MSEdge._crx_other".into()), exe: Some(r"C:\Program Files\Edge\msedge.exe".into()) };
+        assert_eq!(find_running_window(&wins, &pwa, "Other"), None);
+        let pwa_hit = tasks::PinKeys { aumid: Some("MSEdge._crx_youtube".into()), exe: Some(r"C:\Program Files\Edge\msedge.exe".into()) };
+        assert_eq!(find_running_window(&wins, &pwa_hit, "YouTube"), Some(50));
+        let generic = tasks::PinKeys { aumid: Some("Other.Python".into()), exe: Some(r"D:\Tools\python.exe".into()) };
+        assert_eq!(find_running_window(&wins, &generic, "Tool"), None);
+        let short_name = tasks::PinKeys { aumid: Some("Custom.App".into()), exe: None };
+        assert_eq!(find_running_window(&wins, &short_name, "App"), None);
+        let exact_title = tasks::PinKeys { aumid: Some("Custom.WeChat".into()), exe: None };
+        assert_eq!(find_running_window(&wins, &exact_title, "WeChat"), Some(30));
     }
 
     #[test]
