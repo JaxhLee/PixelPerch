@@ -418,6 +418,7 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
             if !h.cfg.zoom { b.lens = lens::Lens::default(); }
             b.lens.growth = h.cfg.zoom_growth();
             b.lens.gap = h.cfg.app_spacing_dip();
+            b.set_status_order(&h.cfg.status_order);
         }
         if pins_changed {
             h.load_pins();
@@ -1661,6 +1662,13 @@ mod tests {
         assert_eq!(mode_of(&t(false, true)), Some(Mode::Preview));
         assert_eq!(mode_of(&t(true, false)), Some(Mode::Real));
         assert_eq!(mode_of(&t(false, false)), None);
+    }
+
+    #[test]
+    fn changing_the_status_order_keeps_the_same_bars() {
+        let base = TaskbarCfg::default();
+        let changed = TaskbarCfg { status_order: vec![crate::config::StatusItem::Clock], ..base.clone() };
+        assert!(same_bars(&base, &changed));
     }
 
     #[test]

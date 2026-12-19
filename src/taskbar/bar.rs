@@ -34,7 +34,7 @@ use super::drop;
 use super::layout::BUTTON_W;
 use super::layout::{Contents, DOCK_PAD, DockParts, TRAY_W, layout_dock, stretch};
 use super::lens::{MAX_GROWTH, Lens};
-use crate::config::{BarShape, Rgba, StartLogo, TaskbarCfg, Theme};
+use crate::config::{BarShape, Rgba, StartLogo, TaskbarCfg, Theme, StatusItem, resolved_status_order};
 use crate::controls::panel::{battery_color, battery_glyph};
 use crate::layout::{RectF, RectI};
 use crate::log;
@@ -334,6 +334,7 @@ pub struct Bar {
     hang: Option<Edge>,
     /// Along the screen's whole edge rather than fitted to its contents.
     pub full: bool,
+    status_order: [StatusItem; 8],
 }
 
 fn register_class() {
@@ -512,6 +513,7 @@ impl Bar {
             gap,
             hang,
             full,
+            status_order: resolved_status_order(&cfg.status_order),
         };
         bar.place(dev)?;
         drop::accept(hwnd);
@@ -780,6 +782,10 @@ impl Bar {
         self.repaint(dev, text, theme);
     }
 
+    pub fn set_status_order(&mut self, order: &[StatusItem]) {
+        self.status_order = resolved_status_order(order);
+    }
+
     pub fn draw(&mut self, dev: &RenderDevice, text: &TextCache, theme: &Theme, scene: BarScene) {
         let hover = scene.hover;
         self.scene = Some(scene);
@@ -818,6 +824,7 @@ impl Bar {
             battery: scene.battery.is_some(),
             clock: scene.clock.is_some(),
             desktop: scene.desktop,
+            status_order: self.status_order,
         };
         let parts = layout_dock(self.thick + rest_swell(), span, vertical, contents, button_width(self.icons, self.lens.gap));
         let parts = if self.full { stretch(&parts, span, vertical) } else { parts };
@@ -1018,7 +1025,7 @@ fn to_the_end(strip: RectF) -> RectF {
 }
 
 /// Every clickable part, in DIPs.
-fn hits_of(p: &DockParts) -> Vec<(RectF, BarHit)> {
+pub(super) fn hits_of(p: &DockParts) -> Vec<(RectF, BarHit)> {
     let mut v: Vec<(RectF, BarHit)> = has_room(p.start).then_some((p.start, BarHit::Start)).into_iter().collect();
     v.extend(p.search.map(|r| (r, BarHit::Search)));
     v.extend(p.tasks.iter().enumerate().map(|(i, r)| (*r, BarHit::Task(i))));
@@ -1041,7 +1048,7 @@ fn has_room(r: RectF) -> bool {
     r.w > 0.0 && r.h > 0.0
 }
 
-fn hit_at(hits: &[(RectF, BarHit)], x: f32, y: f32) -> Option<BarHit> {
+pub(super) fn hit_at(hits: &[(RectF, BarHit)], x: f32, y: f32) -> Option<BarHit> {
     hits.iter().find(|(r, _)| x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h).map(|(_, h)| *h)
 }
 
@@ -2068,7 +2075,10 @@ mod tests {
             active,
             flashing: false,
         };
-        let contents = Contents { no_start: false, search: true, tasks: 8, tray: 0, chevron: true, mic: true, lang: true, net: true, sound: false, net_speed: true, quick: false, battery: true, clock: true, desktop: true };
+        let contents = Contents {
+            search: true, tasks: 8, chevron: true, mic: true, lang: true, net: true,
+            net_speed: true, battery: true, clock: true, desktop: true, ..Contents::default()
+        };
         let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
         let lens = lens(w);
         let thick = THICK;

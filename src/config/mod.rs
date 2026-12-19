@@ -567,6 +567,40 @@ pub enum BadgeStyle {
     Dot,
 }
 
+/// The tray icons and their "^" button move together.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StatusItem {
+    Tray,
+    Mic,
+    Network,
+    Sound,
+    Language,
+    Battery,
+    Quick,
+    Clock,
+}
+
+pub const DEFAULT_STATUS_ORDER: [StatusItem; 8] = [
+    StatusItem::Tray, StatusItem::Mic, StatusItem::Language, StatusItem::Network,
+    StatusItem::Sound, StatusItem::Quick, StatusItem::Battery, StatusItem::Clock,
+];
+
+/// Keep the first mention of each item, then fill in any left out.
+pub fn normalize_status_order(configured: &[StatusItem]) -> Vec<StatusItem> {
+    let mut order = Vec::with_capacity(DEFAULT_STATUS_ORDER.len());
+    for &item in configured.iter().chain(&DEFAULT_STATUS_ORDER) {
+        if !order.contains(&item) {
+            order.push(item);
+        }
+    }
+    order
+}
+
+pub fn resolved_status_order(configured: &[StatusItem]) -> [StatusItem; 8] {
+    normalize_status_order(configured).try_into().expect("each status item appears once")
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TaskbarCfg {
@@ -652,6 +686,8 @@ pub struct TaskbarCfg {
     pub windows_pins: Option<Vec<String>>,
     /// The tray icons on the dock in the order they were dragged into (#34).
     pub tray_order: Vec<String>,
+    /// Items after the divider, before the Show desktop strip (#70).
+    pub status_order: Vec<StatusItem>,
 }
 
 impl Default for TaskbarCfg {
@@ -699,6 +735,7 @@ impl Default for TaskbarCfg {
             pinned: None,
             windows_pins: None,
             tray_order: Vec::new(),
+            status_order: Vec::new(),
         }
     }
 }
@@ -1023,6 +1060,43 @@ mod tests {
         let t = Config::default().taskbar;
         assert!(!t.enabled && !t.preview);
         assert_eq!((t.monitors, t.edge, t.height, t.pinned.clone()), (BarMonitors::All, BarEdge::Auto, 48.0, None));
+    }
+
+    #[test]
+    fn an_empty_status_order_keeps_the_usual_dock_order() {
+        for text in ["", "[taskbar]\nstatus_order = []"] {
+            let order = parse(text).unwrap().taskbar.status_order;
+            assert!(order.is_empty());
+            assert_eq!(resolved_status_order(&order), DEFAULT_STATUS_ORDER);
+        }
+    }
+
+    #[test]
+    fn the_dock_accepts_a_new_order_for_all_its_status_items() {
+        use StatusItem::*;
+        let t = parse("[taskbar]\nstatus_order = ['clock', 'sound', 'network', 'battery', 'mic', 'tray', 'quick', 'language']").unwrap().taskbar;
+        let order = [Clock, Sound, Network, Battery, Mic, Tray, Quick, Language];
+        assert_eq!(t.status_order, order);
+        assert_eq!(resolved_status_order(&t.status_order), order);
+    }
+
+    #[test]
+    fn a_repeated_status_item_keeps_its_first_place() {
+        use StatusItem::*;
+        let t = parse("[taskbar]\nstatus_order = ['sound', 'clock', 'sound', 'tray', 'clock']").unwrap().taskbar;
+        assert_eq!(normalize_status_order(&t.status_order), [Sound, Clock, Tray, Mic, Language, Network, Quick, Battery]);
+    }
+
+    #[test]
+    fn missing_status_items_follow_in_their_usual_order() {
+        use StatusItem::*;
+        let t = parse("[taskbar]\nstatus_order = ['battery', 'network']").unwrap().taskbar;
+        assert_eq!(normalize_status_order(&t.status_order), [Battery, Network, Tray, Mic, Language, Sound, Quick, Clock]);
+    }
+
+    #[test]
+    fn an_unknown_status_item_is_rejected() {
+        assert!(parse("[taskbar]\nstatus_order = ['clock', 'unknown']").is_err());
     }
 
     #[test]
