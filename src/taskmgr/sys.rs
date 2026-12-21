@@ -246,6 +246,30 @@ pub fn nvidia_luid() -> Option<u32> {
     })
 }
 
+/// The low LUID parts of every NPU adapter, through DXCore. MCDM devices
+/// never appear in DXGI, so the factory's hardware-type attribute is the
+/// only way to find them. Empty without an NPU.
+pub fn npu_luids() -> Vec<u32> {
+    use windows::Win32::Graphics::DXCore::{DXCoreCreateAdapterFactory, IDXCoreAdapter, IDXCoreAdapterFactory, IDXCoreAdapterList, InstanceLuid};
+    // dxcore_interface.h: the windows crate doesn't carry these constants.
+    const NPU: windows::core::GUID = windows::core::GUID::from_values(0xd46140c4, 0xadd7, 0x451b, [0x9e, 0x56, 0x06, 0xfe, 0x8c, 0x3b, 0x58, 0xed]);
+    unsafe {
+        let Ok(factory) = DXCoreCreateAdapterFactory::<IDXCoreAdapterFactory>() else { return Vec::new() };
+        let Ok(list) = factory.CreateAdapterList::<IDXCoreAdapterList>(&[NPU]) else { return Vec::new() };
+        (0..list.GetAdapterCount())
+            .filter_map(|i| {
+                let adapter = list.GetAdapter::<IDXCoreAdapter>(i).ok()?;
+                if !adapter.IsPropertySupported(InstanceLuid) {
+                    return None;
+                }
+                let mut luid = windows::Win32::Foundation::LUID::default();
+                adapter.GetProperty(InstanceLuid, size_of_val(&luid), (&mut luid as *mut _) as *mut c_void).ok()?;
+                Some(luid.LowPart)
+            })
+            .collect()
+    }
+}
+
 type NvmlFn0 = unsafe extern "C" fn() -> i32;
 type NvmlHandle = unsafe extern "C" fn(u32, *mut *mut c_void) -> i32;
 type NvmlTemp = unsafe extern "C" fn(*mut c_void, u32, *mut u32) -> i32;
@@ -398,6 +422,13 @@ impl Names {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Prints this PC's NPU adapters: cargo test npu_adapters -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn npu_adapters() {
+        println!("npu luids: {:x?}", npu_luids());
+    }
 
     #[test]
     fn a_name_ends_at_its_first_zero() {

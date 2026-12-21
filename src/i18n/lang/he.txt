@@ -28,6 +28,7 @@ All	הכול
 All apps	כל היישומים
 All day	כל היום
 Allow it in Windows Settings › Privacy & security › Notifications	אפשר זאת בהגדרות Windows › פרטיות ואבטחה › הודעות
+Alt+`	Alt+`
 Alt+Space	Alt+רווח
 Always	תמיד
 Animation speed	מהירות הנפשה
@@ -58,6 +59,7 @@ Brightness	בהירות
 Brightness can't be changed on this screen	לא ניתן לשנות את הבהירות במסך זה
 Built-in screen	מסך מובנה
 Busy	תפוס
+Click	לחיצה
 CPU	CPU
 Calendar	לוח שנה
 Calm	רגוע
@@ -94,6 +96,7 @@ Close all windows	סגור את כל החלונות
 Close window	סגור חלון
 Closed corners	פינות במצב סגור
 Closed height	גובה במצב סגור
+Clock size	גודל השעון
 Closed width	רוחב במצב סגור
 Closing…	סוגר…
 Cloudy	מעונן
@@ -120,6 +123,7 @@ Couldn't save the picture: {}	לא ניתן היה לשמור את התמונה:
 Counts an app's new notifications on its icon	סופר את ההודעות החדשות של יישום על הסמל שלו
 Ctrl+Print Screen	Ctrl+Print Screen
 Ctrl+Shift+S	Ctrl+Shift+S
+Ctrl+Shift+Space	Ctrl+Shift+רווח
 Ctrl+Space	Ctrl+רווח
 DISK	דיסק
 Daily	יומי
@@ -201,6 +205,7 @@ Hide in fullscreen	הסתר במסך מלא
 Hide the dock	הסתר את תחנת העגינה
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	מסתיר את שורת המשימות של Windows. לחיצה ימנית על תחנת העגינה מציגה אותה.
 Hold it down and drag	החזק לחוץ וגרור
+Hover	ריחוף
 How fast the dock moves	באיזו מהירות תחנת העגינה זזה
 How large the app icons are	גודל סמלי היישומים
 How long the pointer rests before it opens	כמה זמן המצביע צריך להישאר לפני שהאי נפתח
@@ -297,6 +302,7 @@ Music	מוזיקה
 Muted	מושתק
 Muted apps	יישומים מושתקים
 NET	רשת
+NPU	NPU
 Narrator	קריין
 Nature	טבע
 Nearby sharing	שיתוף בקרבת מקום
@@ -378,6 +384,8 @@ Only that screen's	רק של אותו מסך
 Opacity	אטימות
 Open	פתח
 Open Google Calendar's settings with the button below.	פתח את ההגדרות של Google Calendar באמצעות הלחצן שלמטה.
+Open island	פתח אי
+Open island key	מקש לפתיחת האי
 Open Outlook's shared calendar settings with the button below.	פתח את הגדרות לוחות השנה המשותפים של Outlook באמצעות הלחצן שלמטה.
 Open PixelPerch when you sign in	פתח את PixelPerch בעת הכניסה
 Open Todoist's integration settings with the button below.	פתח את הגדרות השילוב של Todoist באמצעות הלחצן שלמטה.
@@ -389,6 +397,7 @@ Open height	גובה במצב פתוח
 Open network	רשת פתוחה
 Open width	רוחב במצב פתוח
 Open {}	פתח את {}
+Opens or closes the island from any app	פותח או סוגר את האי מכל אפליקציה
 Opens Windows' search	פותח את החיפוש של Windows
 Opens the Search tab from any app	פותח את כרטיסיית החיפוש מכל יישום
 Or copy a website's link or a program's path, then press Paste link.	או העתק קישור לאתר או נתיב של תוכנה, ולאחר מכן לחץ על "הדבק קישור".
@@ -417,6 +426,7 @@ PixelPerch needs Windows 11.	PixelPerch דורש Windows 11.
 PixelPerch's controls on the island, or Windows' quick settings	הפקדים של PixelPerch באי, או ההגדרות המהירות של Windows
 PixelPerch's own dock	תחנת העגינה של PixelPerch
 Player to follow	נגן למעקב
+Point at the closed island, or click it	הצבע על האי הסגור, או לחץ עליו
 Pop up when Windows' banners are off	הצג גם כשהבאנרים של Windows כבויים
 Popup time	משך החלון הקופץ
 Popups	חלונות קופצים
@@ -704,7 +714,7 @@ under 1 min	פחות מדקה
 {} h {} min	{} שע' {} דק'
 {} is out of range	{} מחוץ לטווח
 {} is ready	{} מוכן
-{} is taken by another app. Pick other keys in Settings, Tabs.	{} תפוס על ידי יישום אחר. בחר מקשים אחרים בהגדרות, כרטיסיות.
+{} is taken by another app. Pick other keys in Settings.	{} תפוס על ידי יישום אחר. בחר מקשים אחרים בהגדרות.
 {} min	{} דק'
 {} more, scroll here	עוד {}, גלול כאן
 {} on the shelf	{} על המדף
@@ -719,3 +729,12 @@ under 1 min	פחות מדקה
 {}d	{} ימ'
 {}h	{} שע'
 {}m	{} דק'
+Centred	ממורכז
+From the top	מלמעלה
+Icons on a side dock	סמלים בדוק צדדי
+Start at the top and add below, or centred along the side	להתחיל מלמעלה ולהוסיף מתחת, או למרכז לאורך הצד
+Player doesn't report progress	הנגן אינו מדווח על התקדמות
+Lyrics on closed island	מילים באי הסגורה
+Show the current line on the closed island while playing	הצגת השורה הנוכחית באי הסגורה בזמן הניגון
+Always show clock in fullscreen	הצג שעון תמיד במסך מלא
+Keeps the clock pill visible even when a fullscreen app is open	שומר את גלולת השעון גלויה גם כשיישום במסך מלא פתוח

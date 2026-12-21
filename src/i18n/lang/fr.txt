@@ -23,6 +23,7 @@ All	Tout
 All apps	Toutes les applications
 All day	Toute la journée
 Allow it in Windows Settings › Privacy & security › Notifications	Autorisez-le dans Paramètres Windows › Confidentialité et sécurité › Notifications
+Alt+`	Alt+`
 Alt+Space	Alt+Espace
 Always	Toujours
 Animation speed	Vitesse d'animation
@@ -46,6 +47,13 @@ Bluetooth is off	Bluetooth désactivé
 Bottom	Bas
 Brightness	Luminosité
 Built-in screen	Écran intégré
+Click	Cliquer
+Ctrl+Shift+Space	Ctrl+Maj+Espace
+Hover	Survoler
+Open island	Ouvrir l'îlot
+Open island key	Touche d'ouverture de l'îlot
+Opens or closes the island from any app	Ouvre ou ferme l'îlot depuis n'importe quelle application
+Point at the closed island, or click it	Pointer vers l'îlot fermé ou cliquer dessus
 Screen {}	Écran {}
 Brightness can't be changed on this screen	Impossible de modifier la luminosité de cet écran
 Busy	Occupé
@@ -81,6 +89,7 @@ Close all windows	Fermer toutes les fenêtres
 Close window	Fermer la fenêtre
 Closed corners	Coins (fermé)
 Closed height	Hauteur (fermé)
+Clock size	Taille de l'horloge
 Closed width	Largeur (fermé)
 Closing…	Fermeture…
 Cloudy	Nuageux
@@ -264,6 +273,7 @@ Music	Musique
 Muted	Muet
 Muted apps	Applications en sourdine
 NET	RÉSEAU
+NPU	NPU
 Narrator	Narrateur
 Nature	Nature
 Nearby sharing	Partage de proximité
@@ -618,7 +628,7 @@ under 1 min	moins d'1 min
 {} h {} min	{} h {} min
 {} is out of range	{} est hors de portée
 {} is ready	{} est prêt
-{} is taken by another app. Pick other keys in Settings, Tabs.	{} est utilisé par une autre application. Choisissez d'autres touches dans Paramètres, Onglets.
+{} is taken by another app. Pick other keys in Settings.	{} est utilisé par une autre application. Choisissez d'autres touches dans Paramètres.
 {} min	{} min
 {} more, scroll here	{} de plus, faites défiler ici
 {} on the shelf	{} sur l'étagère
@@ -718,3 +728,12 @@ Frequent	Fréquents
 Pinned	Épinglés
 Tray icons	Icônes de notification
 Hidden	Masqué
+Centred	Centré
+From the top	En haut
+Icons on a side dock	Icônes sur un dock latéral
+Start at the top and add below, or centred along the side	Commencer en haut et ajouter en dessous, ou centrer le long du côté
+Player doesn't report progress	Le lecteur ne transmet pas la progression
+Lyrics on closed island	Paroles sur l'îlot fermé
+Show the current line on the closed island while playing	Afficher la ligne actuelle sur l'îlot fermé pendant la lecture
+Always show clock in fullscreen	Toujours afficher l'horloge en plein écran
+Keeps the clock pill visible even when a fullscreen app is open	Garde la pilule d'horloge visible même en plein écran

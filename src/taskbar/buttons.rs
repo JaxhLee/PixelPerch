@@ -16,7 +16,7 @@ use super::flyout::{self, Flyout, FlyoutKind, MenuOf, MenuRowKind, RowHit};
 use super::geometry;
 use super::jumplist::{self, JumpAction};
 use super::pins::{self, PinTarget};
-use super::tasks::{self, Group, TaskClick, TaskWindow, click_action};
+use super::tasks::{self, Group, PinKeys, TaskClick, TaskWindow, click_action, matches_pin};
 use super::tray::host::Icon;
 use super::{Host, LANG_MS, TIMER_FADE, TIMER_LANG, TIMER_TRAY_MENU, WM_MOUSELEAVE, badges, icons, lang, point, relaunch, winwatch};
 use crate::config::{BarApps, BarHide, Rgba};
@@ -556,8 +556,15 @@ impl Host {
         }
     }
 
-    /// Opens the app (a new window when it's running).
+    /// Opens the app (a new window when it's running), or opens Settings
+    /// when the button belongs to PixelPerch itself (#223).
     pub(super) fn launch_group(&self, g: &Group) {
+        let (own_exe, own_aumid) = own_identity();
+        let pin_keys = self.pin_entry(g).map(|e| pins::keys_for(&e));
+        if is_own_group(pin_keys.as_ref(), self.first_window(g), own_exe, own_aumid.as_deref()) {
+            self.tx.send(AppEvent::Run(TrayCommand::OpenSettings));
+            return;
+        }
         // A window that says how it's reopened (a browser: in its profile).
         if let Some((l, _)) = self.own_relaunch(g).and_then(relaunch::of_window)
             && relaunch::open(&l)
@@ -1134,6 +1141,24 @@ impl Host {
     }
 }
 
+fn own_identity() -> &'static (String, Option<String>) {
+    static OWN: std::sync::OnceLock<(String, Option<String>)> = std::sync::OnceLock::new();
+    OWN.get_or_init(|| {
+        let exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+        (exe, winwatch::own_aumid())
+    })
+}
+
+/// Whether a dock button's pin or open window belongs to this PixelPerch copy.
+fn is_own_group(pin: Option<&PinKeys>, window: Option<&TaskWindow>, own_exe: &str, own_aumid: Option<&str>) -> bool {
+    let own_win = TaskWindow { hwnd: 0, title: String::new(), aumid: own_aumid.map(str::to_string), exe: own_exe.to_string() };
+    if pin.is_some_and(|p| matches_pin(&own_win, p)) {
+        return true;
+    }
+    let own_pin = PinKeys { aumid: own_aumid.map(str::to_string), exe: (!own_exe.is_empty()).then(|| own_exe.to_string()) };
+    window.is_some_and(|w| matches_pin(w, &own_pin))
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -1243,5 +1268,23 @@ mod tests {
     fn end_task_never_ends_pixelperch_or_explorer_and_ends_each_program_once() {
         let running = [(10, "C:\\A\\app.exe"), (10, "C:\\A\\app.exe"), (11, "C:\\A\\app.exe"), (7, "C:\\Windows\\Explorer.EXE"), (5, "E:\\pp\\pixelperch.exe")];
         assert_eq!(to_end(&running, 5), [10, 11]);
+    }
+
+    #[test]
+    fn pixelperchs_own_pin_or_window_is_recognised() {
+        let own_exe = r"C:\Users\me\AppData\Local\Programs\PixelPerch\pixelperch.exe";
+        let store_id = "Rover1218.PixelPerch_abc!PixelPerch";
+        let exe_pin = PinKeys { aumid: None, exe: Some(own_exe.to_ascii_uppercase()) };
+        let store_pin = PinKeys { aumid: Some(store_id.into()), exe: None };
+        let other_pin = PinKeys { aumid: None, exe: Some(r"C:\Windows\notepad.exe".into()) };
+
+        assert!(is_own_group(Some(&exe_pin), None, own_exe, None));
+        assert!(is_own_group(Some(&store_pin), None, own_exe, Some(store_id)));
+        assert!(!is_own_group(Some(&other_pin), None, own_exe, Some(store_id)));
+
+        let own_win = TaskWindow { hwnd: 1, title: "PixelPerch Settings".into(), aumid: None, exe: own_exe.into() };
+        let other_win = TaskWindow { hwnd: 2, title: "Notepad".into(), aumid: None, exe: r"C:\Windows\notepad.exe".into() };
+        assert!(is_own_group(None, Some(&own_win), own_exe, None));
+        assert!(!is_own_group(None, Some(&other_win), own_exe, None));
     }
 }

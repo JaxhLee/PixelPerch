@@ -24,6 +24,7 @@ All	Tümü
 All apps	Tüm uygulamalar
 All day	Tüm gün
 Allow it in Windows Settings › Privacy & security › Notifications	Windows Ayarları › Gizlilik ve güvenlik › Bildirimler bölümünden izin verin
+Alt+`	Alt+`
 Alt+Space	Alt+Space
 Always	Her zaman
 Animation speed	Animasyon hızı
@@ -47,6 +48,13 @@ Bluetooth is off	Bluetooth kapalı
 Bottom	Alt
 Brightness	Parlaklık
 Built-in screen	Dahili ekran
+Click	Tıkla
+Ctrl+Shift+Space	Ctrl+Shift+Space
+Hover	Üzerine gelme
+Open island	Adayı aç
+Open island key	Ada açma tuşu
+Opens or closes the island from any app	Herhangi bir uygulamadan adayı açar veya kapatır
+Point at the closed island, or click it	Kapalı adanın üzerine gelin veya tıklayın
 Screen {}	Ekran {}
 Brightness can't be changed on this screen	Bu ekranda parlaklık değiştirilemez
 Busy	Meşgul
@@ -83,6 +91,7 @@ Close all windows	Tüm pencereleri kapat
 Close window	Pencereyi kapat
 Closed corners	Köşeler (kapalı)
 Closed height	Yükseklik (kapalı)
+Clock size	Saat boyutu
 Closed width	Genişlik (kapalı)
 Closing…	Kapatılıyor…
 Cloudy	Bulutlu
@@ -278,6 +287,7 @@ Music	Müzik
 Muted	Sessiz
 Muted apps	Sessize alınan uygulamalar
 NET	AĞ
+NPU	NPU
 Narrator	Ekran Okuyucusu
 Nature	Doğa
 Nearby sharing	Yakındaki paylaşım
@@ -658,7 +668,7 @@ under 1 min	1 dk'dan az
 {} h {} min	{} sa {} dk
 {} is out of range	{} kapsama alanı dışında
 {} is ready	{} hazır
-{} is taken by another app. Pick other keys in Settings, Tabs.	{} başka bir uygulama tarafından kullanılıyor. Ayarlar, Sekmeler'den başka tuşlar seçin.
+{} is taken by another app. Pick other keys in Settings.	{} başka bir uygulama tarafından kullanılıyor. Ayarlar'dan başka tuşlar seçin.
 {} min	{} dk
 {} more, scroll here	{} tane daha, buradan kaydırın
 {} on the shelf	Rafta {}
@@ -718,3 +728,12 @@ Frequent	Sık kullanılanlar
 Pinned	Sabitlenenler
 Tray icons	Tepsi simgeleri
 Hidden	Gizli
+Centred	Ortada
+From the top	Üstte
+Icons on a side dock	Dikey dock'ta simgeler
+Start at the top and add below, or centred along the side	Üstten başlar, yenileri altına eklenir; ya da kenarın ortasında durur
+Player doesn't report progress	Oynatıcı ilerleme bilgisi bildirmiyor
+Lyrics on closed island	Kapalı adada şarkı sözleri
+Show the current line on the closed island while playing	Oynatma sırasında mevcut satırı kapalı adada göster
+Always show clock in fullscreen	Tam ekranda saati her zaman göster
+Keeps the clock pill visible even when a fullscreen app is open	Tam ekran bir uygulama açıkken bile saat kapsülünü görünür tutar

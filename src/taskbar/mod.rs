@@ -153,7 +153,7 @@ fn mode_of(t: &TaskbarCfg) -> Option<Mode> {
 
 /// Whether a config change needs the bars re-created (rather than redrawn).
 fn same_bars(a: &TaskbarCfg, b: &TaskbarCfg) -> bool {
-    a.monitors == b.monitors && a.shape == b.shape && a.edge == b.edge && a.height_dip() == b.height_dip() && a.gap_dip() == b.gap_dip() && a.icon_scale() == b.icon_scale()
+    a.monitors == b.monitors && a.shape == b.shape && a.edge == b.edge && a.vertical_align == b.vertical_align && a.height_dip() == b.height_dip() && a.gap_dip() == b.gap_dip() && a.icon_scale() == b.icon_scale()
 }
 
 /// Work queued while the host was busy.
@@ -180,6 +180,7 @@ enum Deferred {
     Shell(usize, isize),
     /// A window was cloaked or uncloaked.
     Window(isize),
+    PeekClick(isize, u32, isize),
     /// A flyout asked to close (its raw HWND).
     Close(isize),
     /// An app added, changed or removed a tray icon.
@@ -279,6 +280,8 @@ struct Host {
     battery: Option<(u8, bool)>,
     /// Windows' quick settings had focus as the battery was pressed.
     quick_was_open: bool,
+    /// Whether Windows' Start was open when its button was pressed.
+    start_was_open: bool,
     /// Whether Windows' Search was open when its button was pressed.
     search_was_open: bool,
     /// The network as its button last showed it.
@@ -363,6 +366,13 @@ fn run(job: Deferred) {
         Deferred::Sound(now) => slot.iter_mut().for_each(|h| h.refresh_sound(now)),
         Deferred::Shell(code, lp) => slot.iter_mut().for_each(|h| h.on_shell(code, lp)),
         Deferred::Window(w) => slot.iter_mut().for_each(|h| h.on_window(w)),
+        Deferred::PeekClick(w, msg, lp) => {
+            if let Some(h) = slot.as_mut()
+                && h.peek.as_ref().is_some_and(|p| p.hwnd.0 as isize == w)
+            {
+                h.on_peek(msg, LPARAM(lp));
+            }
+        }
         Deferred::Close(w) => slot.iter_mut().for_each(|h| h.on_close(w)),
         Deferred::Tray => slot.iter_mut().for_each(Host::on_tray_changed),
         Deferred::Explorer => slot.iter_mut().for_each(Host::check_explorer),
@@ -387,7 +397,10 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
         let pins_changed = h.cfg.pinned != cfg.taskbar.pinned;
         h.cfg = cfg.taskbar.clone();
         PACE.with(|p| p.set(h.cfg.speed.pace()));
-        h.bars.iter_mut().for_each(|b| b.visual.set_pace(h.cfg.speed.pace()));
+        for b in &mut h.bars {
+            b.visual.set_pace(h.cfg.speed.pace());
+            b.set_status_order(&h.cfg.status_order);
+        }
         if pins_changed {
             h.load_pins();
         }
@@ -417,7 +430,7 @@ pub fn on_event(e: &AppEvent) {
             run(Deferred::Mic);
             run(Deferred::Sound(None));
         }
-        AppEvent::Volume { level, muted } => run(Deferred::Sound(Some((*level, *muted)))),
+        AppEvent::Volume { level, muted, .. } => run(Deferred::Sound(Some((*level, *muted)))),
         AppEvent::Notifications(all) => {
             // An app turned off in Windows gets no badge either.
             use crate::notifications::windows_settings::{Allowed, for_app};
@@ -541,6 +554,7 @@ impl Host {
             lang: shown_lang(cfg.taskbar.language),
             battery: crate::controls::system::battery(),
             quick_was_open: false,
+            start_was_open: false,
             search_was_open: false,
             net: net::link(),
             speed: None,
@@ -785,7 +799,7 @@ impl Host {
             chevron,
             desktop: self.cfg.desktop,
             desktop_line: self.cfg.desktop_line,
-        }
+        }.with_tray(self.bar_has_tray(i))
     }
 
     /// Draws dock `i`; one that is tucked away is drawn when it comes out.
@@ -1251,8 +1265,10 @@ impl Host {
             WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_MBUTTONUP | WM_RBUTTONUP if self.bars[i].hiding.place() != Place::Out => {}
             WM_LBUTTONDOWN => {
                 let (x, y) = point(lp);
-                self.quick_was_open = matches!(self.bars[i].hit(x, y), Some(BarHit::Battery | BarHit::Quick | BarHit::Sound)) && quick::is_open();
-                self.search_was_open = self.bars[i].hit(x, y) == Some(BarHit::Search) && winwatch::search_is_open();
+                let hit = self.bars[i].hit(x, y);
+                self.quick_was_open = matches!(hit, Some(BarHit::Battery | BarHit::Quick | BarHit::Sound)) && quick::is_open();
+                self.start_was_open = hit == Some(BarHit::Start) && winwatch::start_is_open();
+                self.search_was_open = hit == Some(BarHit::Search) && winwatch::search_is_open();
                 self.on_press(i, x, y);
             }
             WM_MOUSEMOVE => {
@@ -1289,6 +1305,7 @@ impl Host {
                     Some(BarHit::More) => self.more_menu(i),
                     Some(BarHit::Lang) => self.lang_menu(i),
                     Some(BarHit::Net) => self.toggle_speed(i),
+                    Some(BarHit::Start) if self.start_was_open => winwatch::close_start(),
                     Some(BarHit::Search) if self.search_was_open => winwatch::close_search(),
                     Some(h) => click(h, &self.tx, self.cfg.battery, self.quick_was_open),
                     None => {}
@@ -1388,7 +1405,7 @@ fn shown_lang(on: bool) -> Option<lang::LangLabel> {
 fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: bool) {
     let win = VK_LWIN.0;
     match h {
-        BarHit::Start => send_keys(&[win]),
+        BarHit::Start => winwatch::open_start(),
         BarHit::Search => winwatch::open_search(),
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
@@ -1518,6 +1535,13 @@ mod tests {
         assert_eq!(mode_of(&t(false, true)), Some(Mode::Preview));
         assert_eq!(mode_of(&t(true, false)), Some(Mode::Real));
         assert_eq!(mode_of(&t(false, false)), None);
+    }
+
+    #[test]
+    fn changing_the_status_order_keeps_the_same_bars() {
+        let base = TaskbarCfg::default();
+        let changed = TaskbarCfg { status_order: vec![crate::config::StatusItem::Clock], ..base.clone() };
+        assert!(same_bars(&base, &changed));
     }
 
     #[test]

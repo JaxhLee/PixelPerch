@@ -21,7 +21,9 @@ All apps
 All day
 Allow it in Windows Settings › Privacy & security › Notifications
 Alt+Space
+Alt+`
 Always
+Always show clock in fullscreen
 Animation speed
 Anime
 App
@@ -58,6 +60,7 @@ Can't be read
 Cancel
 Caps Lock
 Cast
+Centred
 Change
 Changing…
 Check for updates
@@ -70,6 +73,7 @@ Clear all?
 Clear sky
 Clear unpinned?
 Clear?
+Click
 Click one to show or hide it in the AI tab
 Click to add
 Clicking an item also pastes it where you were typing
@@ -79,6 +83,7 @@ Clipboard history, screenshots and wallpapers
 Clipboard settings
 Clock
 Clock on the dock
+Clock size
 Clock while music plays
 Close
 Close after leaving
@@ -112,6 +117,7 @@ Couldn't save the picture: {}
 Counts an app's new notifications on its icon
 Ctrl+Print Screen
 Ctrl+Shift+S
+Ctrl+Shift+Space
 Ctrl+Space
 DISK
 Daily
@@ -167,6 +173,7 @@ Found 1 event in {} ✓
 Found {} events in {} ✓
 Frequent
 From the section you switch "Daily" on for in the Wallpapers tab
+From the top
 Full over maximised windows
 Full width
 GPU
@@ -193,6 +200,7 @@ Hide in fullscreen
 Hide the dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.
 Hold it down and drag
+Hover
 How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens
@@ -203,6 +211,7 @@ How thick the line is over maximised windows
 Icon size
 Icon zoom
 Icons grow under the pointer
+Icons on a side dock
 Images
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
 In {} days
@@ -232,6 +241,7 @@ Keep password copies
 Keep pill
 Keep room for the island
 Keep what you copy
+Keeps the clock pill visible even when a fullscreen app is open
 Kept in the Tools tab
 Keyboard language
 Language
@@ -257,6 +267,7 @@ Looking…
 Looking… Windows may ask for your location first
 Lower shows more of what is behind the island and the dock
 Lyrics and colours while something plays
+Lyrics on closed island
 Magnifier
 Main screen
 Make it…
@@ -289,6 +300,7 @@ Music
 Muted
 Muted apps
 NET
+NPU
 Narrator
 Nature
 Nearby sharing
@@ -378,10 +390,13 @@ Open config file
 Open corners
 Open data folder
 Open height
+Open island
+Open island key
 Open network
 Open width
 Open {}
 Opens Windows' search
+Opens or closes the island from any app
 Opens the Search tab from any app
 Or copy a website's link or a program's path, then press Paste link.
 Over maximised windows
@@ -408,7 +423,9 @@ PixelPerch isn't in that folder any more
 PixelPerch needs Windows 11.
 PixelPerch's controls on the island, or Windows' quick settings
 PixelPerch's own dock
+Player doesn't report progress
 Player to follow
+Point at the closed island, or click it
 Pop up when Windows' banners are off
 Popup time
 Popups
@@ -472,6 +489,7 @@ Show hidden icons
 Show it
 Show notch
 Show notifications
+Show the current line on the closed island while playing
 Show tray icon
 Showers
 Shown when you have more than one; a click switches
@@ -491,6 +509,7 @@ Space
 Space between an island dock and the screen edge
 Speakers
 Start
+Start at the top and add below, or centred along the side
 Start button
 Start on the dock
 Start settings
@@ -696,7 +715,7 @@ under 1 min
 {} h {} min
 {} is out of range
 {} is ready
-{} is taken by another app. Pick other keys in Settings, Tabs.
+{} is taken by another app. Pick other keys in Settings.
 {} min
 {} more, scroll here
 {} on the shelf

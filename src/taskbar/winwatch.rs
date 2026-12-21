@@ -13,11 +13,11 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_LWIN};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DeregisterShellHookWindow, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, EnumWindows, FindWindowExW, GA_ROOT,
+    ChangeWindowMessageFilterEx, DeregisterShellHookWindow, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, EnumWindows, FindWindowExW, GA_ROOT,
     GW_OWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW,
-    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, OBJID_WINDOW, PostMessageW,
-    IsIconic, IsZoomed, RegisterShellHookWindow, RegisterWindowMessageW, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindow,
-    GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, MSGFLT_ALLOW, OBJID_WINDOW, PostMessageW,
+    IsIconic, IsZoomed, RegisterShellHookWindow, RegisterWindowMessageW, SC_TASKLIST, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindow,
+    GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WM_SYSCOMMAND, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, PWSTR, w};
@@ -116,6 +116,11 @@ fn process_aumid(pid: u32) -> Option<String> {
     }
 }
 
+/// This running PixelPerch process's app id, when packaged.
+pub fn own_aumid() -> Option<String> {
+    process_aumid(std::process::id())
+}
+
 pub fn describe(hwnd: HWND) -> Option<TaskWindow> {
     if hwnd.is_invalid() {
         return None;
@@ -186,15 +191,21 @@ fn parked_at(left: i32, top: i32) -> bool {
 pub fn activate(h: isize) {
     let hwnd = HWND(h as *mut _);
     unsafe {
-        let parked = is_parked(hwnd);
-        if IsIconic(hwnd).as_bool() || parked {
-            let maximised = parked && IsZoomed(hwnd).as_bool();
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        // A window can leave the minimised state but stay parked (#131).
+        if is_parked(hwnd) {
+            let maximised = IsZoomed(hwnd).as_bool();
             let _ = ShowWindow(hwnd, SW_RESTORE);
             if maximised {
                 let _ = ShowWindow(hwnd, SW_MAXIMIZE);
             }
         }
         if SetForegroundWindow(hwnd).as_bool() {
+            if IsIconic(hwnd).as_bool() {
+                SwitchToThisWindow(hwnd, true);
+            }
             return;
         }
         // With Start or Search open Windows refuses to hand the foreground
@@ -262,6 +273,30 @@ pub fn close_search() {
     }
 }
 
+pub fn start_is_open() -> bool {
+    shell_panel_in_front() == Some(ShellPanel::Start)
+}
+
+/// Closes Start, if the press on its button hasn't already.
+pub fn close_start() {
+    if start_is_open() {
+        crate::controls::system::send_keys(&[VK_ESCAPE.0]);
+    }
+}
+
+/// Opens Windows' Start menu via Explorer's taskbar window so the dock
+/// never steals foreground from the active app and elevated or fullscreen
+/// windows cannot drop or swallow a synthetic Win key.
+pub fn open_start() {
+    if let Some(tray) = super::explorer::explorer_main_tray() {
+        unsafe {
+            let _ = PostMessageW(Some(tray), WM_SYSCOMMAND, WPARAM(SC_TASKLIST as usize), LPARAM(0));
+        }
+    } else {
+        crate::controls::system::send_keys(&[VK_LWIN.0]);
+    }
+}
+
 /// Moves Search, when it is in front, to `spot` (its new top-left, physical
 /// px). Windows keeps it there the next times it opens.
 pub fn move_search(spot: impl FnOnce(RectI) -> Option<(i32, i32)>) {
@@ -297,6 +332,18 @@ fn wait_until(mut done: impl FnMut() -> bool) -> bool {
 pub fn minimize(h: isize) {
     unsafe {
         let _ = ShowWindow(HWND(h as *mut _), SW_MINIMIZE);
+    }
+}
+
+/// Use the caption button's command. A custom frame can handle it before
+/// DefWindowProc translates it to WM_CLOSE. Never terminate the process.
+pub fn request_close(h: isize) -> windows::core::Result<()> {
+    use windows::Win32::UI::WindowsAndMessaging::{SC_CLOSE, WM_SYSCOMMAND};
+    let hwnd = HWND(h as *mut _);
+    if hwnd.is_invalid() { return Err(windows::core::Error::from_hresult(windows::Win32::Foundation::E_INVALIDARG)); }
+    unsafe {
+        PostMessageW(Some(hwnd), WM_SYSCOMMAND, WPARAM(SC_CLOSE as usize), LPARAM(0))
+            .or_else(|_| PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)))
     }
 }
 
@@ -345,7 +392,13 @@ pub fn start(hwnd: HWND) -> u32 {
             );
             CLOAK_HOOK.set(h.0 as isize);
         }
-        RegisterWindowMessageW(w!("SHELLHOOK"))
+        let msg = RegisterWindowMessageW(w!("SHELLHOOK"));
+        if msg != 0 {
+            // Let elevated windows (UAC, programs run as administrator) post shell
+            // hook messages past UIPI.
+            let _ = ChangeWindowMessageFilterEx(hwnd, msg, MSGFLT_ALLOW, None);
+        }
+        msg
     }
 }
 
@@ -386,6 +439,40 @@ mod tests {
             let (parked, zoomed) = (is_parked(h), IsZoomed(h).as_bool());
             let _ = DestroyWindow(h);
             assert!(!parked && zoomed, "parked {parked}, maximised {zoomed}");
+        }
+    }
+
+    #[test]
+    #[ignore = "opens a window for a moment"]
+    fn live_one_click_recovers_a_window_parked_during_restore() {
+        use windows::Win32::Foundation::LRESULT;
+        use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, SIZE_MAXIMIZED, WINDOW_EX_STYLE, WM_SIZE, WS_OVERLAPPEDWINDOW};
+
+        thread_local! { static PARKED: Cell<bool> = const { Cell::new(false) }; }
+
+        // Reproduce #131 on the first restore, leaving the next one free to work.
+        unsafe extern "system" fn park_once(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, id: usize, _: usize) -> LRESULT {
+            unsafe {
+                if msg == WM_SIZE && wp.0 == SIZE_MAXIMIZED as usize && RemoveWindowSubclass(h, Some(park_once), id).as_bool() {
+                    let _ = SetWindowPos(h, None, PARKED_AT, PARKED_AT, 160, 28, SWP_NOZORDER | SWP_NOACTIVATE);
+                    PARKED.set(is_parked(h) && IsZoomed(h).as_bool());
+                }
+                DefSubclassProc(h, msg, wp, lp)
+            }
+        }
+
+        unsafe {
+            let h = CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), w!("PixelPerch test"), WS_OVERLAPPEDWINDOW, 100, 100, 400, 300, None, None, None, None).unwrap();
+            let _ = ShowWindow(h, SW_MAXIMIZE);
+            let _ = ShowWindow(h, SW_MINIMIZE);
+            assert!(IsIconic(h).as_bool());
+            assert!(SetWindowSubclass(h, Some(park_once), 1, 0).as_bool());
+            activate(h.0 as isize);
+            let recovered = !is_parked(h) && IsZoomed(h).as_bool();
+            let _ = DestroyWindow(h);
+            assert!(PARKED.get(), "the first restore must leave the window parked");
+            assert!(recovered, "one activation should bring it back maximised");
         }
     }
 

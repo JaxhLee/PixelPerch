@@ -23,6 +23,7 @@ All	Все
 All apps	Все приложения
 All day	Весь день
 Allow it in Windows Settings › Privacy & security › Notifications	Разрешите в разделе Параметры Windows › Конфиденциальность и защита › Уведомления
+Alt+`	Alt+`
 Alt+Space	Alt+Пробел
 Always	Всегда
 Animation speed	Скорость анимации
@@ -46,6 +47,13 @@ Bluetooth is off	Bluetooth выключен
 Bottom	Снизу
 Brightness	Яркость
 Built-in screen	Встроенный экран
+Click	Клик
+Ctrl+Shift+Space	Ctrl+Shift+Пробел
+Hover	Наведение
+Open island	Открыть остров
+Open island key	Клавиша открытия острова
+Opens or closes the island from any app	Открывает или закрывает остров из любого приложения
+Point at the closed island, or click it	Наведите курсор на закрытый остров или нажмите на него
 Screen {}	Экран {}
 Brightness can't be changed on this screen	Яркость этого экрана нельзя изменить
 Busy	Занят
@@ -81,6 +89,7 @@ Close all windows	Закрыть все окна
 Close window	Закрыть окно
 Closed corners	Углы в закрытом виде
 Closed height	Высота в закрытом виде
+Clock size	Размер часов
 Closed width	Ширина в закрытом виде
 Closing…	Закрытие…
 Cloudy	Облачно
@@ -264,6 +273,7 @@ Music	Музыка
 Muted	Без звука
 Muted apps	Заглушенные приложения
 NET	СЕТЬ
+NPU	NPU
 Narrator	Экранный диктор
 Nature	Природа
 Nearby sharing	Обмен с устройствами поблизости
@@ -618,7 +628,7 @@ under 1 min	менее 1 мин
 {} h {} min	{} ч {} мин
 {} is out of range	{} вне зоны доступа
 {} is ready	Версия {} готова
-{} is taken by another app. Pick other keys in Settings, Tabs.	Сочетание {} занято другим приложением. Выберите другие клавиши в Параметрах, раздел «Вкладки».
+{} is taken by another app. Pick other keys in Settings.	Сочетание {} занято другим приложением. Выберите другие клавиши в Параметрах.
 {} min	{} мин
 {} more, scroll here	Еще {}, прокрутите
 {} on the shelf	На полке: {}
@@ -718,3 +728,12 @@ Frequent	Частые
 Pinned	Закреплённые
 Tray icons	Значки в трее
 Hidden	Скрыт
+Centred	По центру
+From the top	Сверху
+Icons on a side dock	Значки на боковой панели
+Start at the top and add below, or centred along the side	Начинать сверху и добавлять ниже, или выравнивать по центру вдоль края
+Player doesn't report progress	Плеер не передаёт прогресс воспроизведения
+Lyrics on closed island	Текст песни на закрытом острове
+Show the current line on the closed island while playing	Показывать текущую строку на закрытом острове во время воспроизведения
+Always show clock in fullscreen	Всегда показывать часы в полноэкранном режиме
+Keeps the clock pill visible even when a fullscreen app is open	Оставляет капсулу часов видимой даже в полноэкранных приложениях

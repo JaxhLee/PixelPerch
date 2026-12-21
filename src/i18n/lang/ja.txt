@@ -23,6 +23,7 @@ All	すべて
 All apps	すべてのアプリ
 All day	終日
 Allow it in Windows Settings › Privacy & security › Notifications	Windows の設定 › プライバシーとセキュリティ › 通知 で許可してください
+Alt+`	Alt+`
 Alt+Space	Alt+Space
 Always	常に
 Animation speed	アニメーションの速度
@@ -46,6 +47,13 @@ Bluetooth is off	Bluetooth はオフです
 Bottom	下
 Brightness	明るさ
 Built-in screen	内蔵ディスプレイ
+Click	クリック
+Ctrl+Shift+Space	Ctrl+Shift+Space
+Hover	ホバー
+Open island	アイランドを開く
+Open island key	アイランドを開くキー
+Opens or closes the island from any app	どのアプリからでもアイランドを開閉します
+Point at the closed island, or click it	閉じているアイランドにカーソルを合わせるか、クリックしてください
 Screen {}	ディスプレイ {}
 Brightness can't be changed on this screen	この画面では明るさを変更できません
 Busy	予定あり
@@ -81,6 +89,7 @@ Close all windows	すべてのウィンドウを閉じる
 Close window	ウィンドウを閉じる
 Closed corners	閉じたときの角
 Closed height	閉じたときの高さ
+Clock size	時計のサイズ
 Closed width	閉じたときの幅
 Closing…	閉じています…
 Cloudy	くもり
@@ -264,6 +273,7 @@ Music	音楽
 Muted	ミュート
 Muted apps	ミュートしたアプリ
 NET	ネット
+NPU	NPU
 Narrator	ナレーター
 Nature	自然
 Nearby sharing	近距離共有
@@ -618,7 +628,7 @@ under 1 min	1 分未満
 {} h {} min	{} 時間 {} 分
 {} is out of range	{} は範囲外です
 {} is ready	{} の準備ができました
-{} is taken by another app. Pick other keys in Settings, Tabs.	{} は別のアプリで使われています。[設定] の [タブ] で別のキーを選んでください。
+{} is taken by another app. Pick other keys in Settings.	{} は別のアプリで使われています。[設定] で別のキーを選んでください。
 {} min	{} 分
 {} more, scroll here	あと {} 件、ここでスクロール
 {} on the shelf	シェルフに {} 件
@@ -718,3 +728,12 @@ Frequent	よく使う
 Pinned	ピン留め済み
 Tray icons	トレイアイコン
 Hidden	非表示
+Centred	中央
+From the top	上から
+Icons on a side dock	サイドのDockのアイコン
+Start at the top and add below, or centred along the side	上から並べて下に追加、またはサイドに沿って中央に配置
+Player doesn't report progress	プレーヤーが再生位置を報告していません
+Lyrics on closed island	閉じたアイランドに歌詞を表示
+Show the current line on the closed island while playing	再生中に現在の行を閉じたアイランドに表示します
+Always show clock in fullscreen	全画面でも時計を常に表示
+Keeps the clock pill visible even when a fullscreen app is open	全画面アプリ使用中も時計ピルを表示したままにします

@@ -22,6 +22,7 @@ All	Tất cả
 All apps	Tất cả ứng dụng
 All day	Cả ngày
 Allow it in Windows Settings › Privacy & security › Notifications	Cho phép trong Cài đặt Windows › Quyền riêng tư & bảo mật › Thông báo
+Alt+`	Alt+`
 Alt+Space	Alt+Space
 Always	Luôn luôn
 Animation speed	Tốc độ hoạt ảnh
@@ -45,6 +46,13 @@ Bluetooth is off	Bluetooth đang tắt
 Bottom	Dưới
 Brightness	Độ sáng
 Built-in screen	Màn hình tích hợp
+Click	Nhấp
+Ctrl+Shift+Space	Ctrl+Shift+Space
+Hover	Di chuột
+Open island	Mở đảo
+Open island key	Phím mở đảo
+Opens or closes the island from any app	Mở hoặc đóng đảo từ bất kỳ ứng dụng nào
+Point at the closed island, or click it	Di chuột vào đảo đã đóng hoặc nhấp vào đó
 Screen {}	Màn hình {}
 Brightness can't be changed on this screen	Không thể đổi độ sáng trên màn hình này
 Busy	Bận
@@ -81,6 +89,7 @@ Close all windows	Đóng tất cả cửa sổ
 Close window	Đóng cửa sổ
 Closed corners	Góc khi đóng
 Closed height	Chiều cao khi đóng
+Clock size	Kích thước đồng hồ
 Closed width	Chiều rộng khi đóng
 Closing…	Đang đóng…
 Cloudy	Nhiều mây
@@ -266,6 +275,7 @@ Music	Nhạc
 Muted	Đã tắt tiếng
 Muted apps	Ứng dụng bị tắt tiếng
 NET	MẠNG
+NPU	NPU
 Narrator	Trình tường thuật
 Nature	Thiên nhiên
 Nearby sharing	Chia sẻ lân cận
@@ -628,7 +638,7 @@ under 1 min	dưới 1 phút
 {} h {} min	{} giờ {} phút
 {} is out of range	{} nằm ngoài phạm vi
 {} is ready	{} đã sẵn sàng
-{} is taken by another app. Pick other keys in Settings, Tabs.	{} đang được ứng dụng khác sử dụng. Hãy chọn phím khác trong Cài đặt, Tab.
+{} is taken by another app. Pick other keys in Settings.	{} đang được ứng dụng khác sử dụng. Hãy chọn phím khác trong Cài đặt.
 {} min	{} phút
 {} more, scroll here	{} mục nữa, cuộn ở đây
 {} on the shelf	{} trên ngăn tệp
@@ -718,3 +728,12 @@ Frequent	Thường dùng
 Pinned	Đã ghim
 Tray icons	Biểu tượng khay hệ thống
 Hidden	Ẩn
+Centred	Căn giữa
+From the top	Từ trên xuống
+Icons on a side dock	Biểu tượng trên dock cạnh
+Start at the top and add below, or centred along the side	Bắt đầu từ trên và thêm xuống dưới, hoặc căn giữa dọc theo cạnh
+Player doesn't report progress	Trình phát không báo cáo tiến độ
+Lyrics on closed island	Lời bài hát trên đảo đóng
+Show the current line on the closed island while playing	Hiển thị dòng hiện tại trên đảo đóng khi đang phát
+Always show clock in fullscreen	Luôn hiển thị đồng hồ khi toàn màn hình
+Keeps the clock pill visible even when a fullscreen app is open	Giữ viên thuốc đồng hồ luôn hiển thị ngay cả khi mở ứng dụng toàn màn hình

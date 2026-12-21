@@ -113,6 +113,35 @@ pub fn split_path(path: &str) -> (&str, &str) {
     path.rsplit_once('\\').map_or((path, ""), |(dir, name)| (name, dir))
 }
 
+/// The path that was typed or pasted, as "C:\folder\name", or `None` when it is
+/// no path. "Copy as path" in Explorer puts quotes around it.
+///
+/// Only paths on a drive: just looking whether "\\server\file" is there would
+/// sign in to that server.
+pub fn typed_path(text: &str) -> Option<String> {
+    let path = text.trim().trim_matches('"').trim().replace('/', "\\");
+    let b = path.as_bytes();
+    if !(b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\') {
+        return None;
+    }
+    let rest = path[3..].trim_end_matches('\\');
+    // What no file's name can have.
+    if rest.contains(|c: char| c.is_control() || "<>:\"|?*".contains(c)) {
+        return None;
+    }
+    Some(format!("{}{rest}", &path[..3]))
+}
+
+/// What a typed path opens.
+fn found_at(path: &str) -> Found {
+    let (name, dir) = match split_path(path) {
+        // A whole drive.
+        ("", _) => (path, ""),
+        both => both,
+    };
+    Found { name: name.into(), detail: short_folder(dir), target: Target::File(path.into()) }
+}
+
 /// A folder with its middle left out: the drive and the last two names.
 fn short_folder(dir: &str) -> String {
     let parts: Vec<&str> = dir.split('\\').collect();
@@ -256,6 +285,11 @@ fn rank_in(apps: &[AppItem], files: &[String], query: &str, lang: Lang) -> Vec<F
     if query.is_empty() {
         return Vec::new();
     }
+    // A path is that file or nothing: no guesses, and no row that would send
+    // it to the web.
+    if let Some(path) = typed_path(query) {
+        return files.iter().filter(|f| **f == path).map(|f| found_at(f)).collect();
+    }
     let of_apps = apps.iter().filter_map(|a| {
         let s = score(&a.name, query)?;
         Some((s, Found { name: a.name.clone(), detail: k!("App").into(), target: Target::App(a.id.clone()) }))
@@ -357,6 +391,31 @@ mod tests {
         assert!(rank(&[app("Paint")], &[], " ").is_empty());
         let many: Vec<AppItem> = (0..40).map(|i| app(&format!("Paint {i}"))).collect();
         assert_eq!(rank(&many, &[], "paint").len(), MOST + 1);
+    }
+
+    #[test]
+    fn a_path_is_known_however_it_was_copied() {
+        let same = Some("C:\\My files\\a.pdf".to_string());
+        for typed in ["C:\\My files\\a.pdf", "C:/My files/a.pdf", " \"C:\\My files\\a.pdf\" ", "C:\\My files\\a.pdf\\"] {
+            assert_eq!(typed_path(typed), same, "{typed}");
+        }
+        assert_eq!(typed_path("d:/"), Some("d:\\".into()));
+    }
+
+    #[test]
+    fn other_words_and_other_computers_are_no_path() {
+        for typed in ["", "c", "C:", "C:a.txt", "report.pdf", "6/2", "\\\\server\\a.txt", "//server/a.txt", "\\\\?\\C:\\a.txt", "\\\\.\\C:", "https://a.com/b", "file:///C:/a.txt", "C:\\a.txt C:\\b.txt", "C:\\a*.txt"] {
+            assert_eq!(typed_path(typed), None, "{typed}");
+        }
+    }
+
+    #[test]
+    fn a_typed_path_finds_that_file_alone_and_never_the_web() {
+        let path = "C:\\a\\b\\c\\report.pdf".to_string();
+        let r = rank(&[app("Report")], std::slice::from_ref(&path), "\"C:/a/b/c/report.pdf\"");
+        assert_eq!(r, [Found { name: "report.pdf".into(), detail: "C:\\…\\b\\c".into(), target: Target::File(path) }]);
+        assert_eq!(rank(&[app("Report")], &[], "C:\\a\\report.pdf"), []);
+        assert_eq!(rank(&[], &["C:\\".into()], "C:\\")[0].name, "C:\\");
     }
 
     #[test]

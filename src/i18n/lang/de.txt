@@ -23,6 +23,7 @@ All	Alle
 All apps	Alle Apps
 All day	Ganztägig
 Allow it in Windows Settings › Privacy & security › Notifications	In den Windows-Einstellungen › Datenschutz und Sicherheit › Benachrichtigungen zulassen
+Alt+`	Alt+`
 Alt+Space	Alt+Leertaste
 Always	Immer
 Animation speed	Animationstempo
@@ -46,6 +47,13 @@ Bluetooth is off	Bluetooth ist aus
 Bottom	Unten
 Brightness	Helligkeit
 Built-in screen	Integrierter Bildschirm
+Click	Klicken
+Ctrl+Shift+Space	Strg+Umschalt+Leertaste
+Hover	Darüberfahren
+Open island	Insel öffnen
+Open island key	Taste zum Öffnen der Insel
+Opens or closes the island from any app	Öffnet oder schließt die Insel aus jeder beliebigen App
+Point at the closed island, or click it	Zeiger auf die geschlossene Insel bewegen oder darauf klicken
 Screen {}	Bildschirm {}
 Brightness can't be changed on this screen	Helligkeit ist auf diesem Bildschirm nicht änderbar
 Busy	Gebucht
@@ -81,6 +89,7 @@ Close all windows	Alle Fenster schließen
 Close window	Fenster schließen
 Closed corners	Ecken (geschlossen)
 Closed height	Höhe (geschlossen)
+Clock size	Uhrgröße
 Closed width	Breite (geschlossen)
 Closing…	Wird geschlossen…
 Cloudy	Bewölkt
@@ -264,6 +273,7 @@ Music	Musik
 Muted	Stumm
 Muted apps	Stummgeschaltete Apps
 NET	NETZ
+NPU	NPU
 Narrator	Sprachausgabe
 Nature	Natur
 Nearby sharing	Umgebungsfreigabe
@@ -618,7 +628,7 @@ under 1 min	unter 1 Min.
 {} h {} min	{} Std. {} Min.
 {} is out of range	{} ist außer Reichweite
 {} is ready	{} ist bereit
-{} is taken by another app. Pick other keys in Settings, Tabs.	{} wird von einer anderen App verwendet. Wählen Sie andere Tasten unter Einstellungen, Tabs.
+{} is taken by another app. Pick other keys in Settings.	{} wird von einer anderen App verwendet. Wählen Sie andere Tasten unter Einstellungen.
 {} min	{} Min.
 {} more, scroll here	{} weitere, hier scrollen
 {} on the shelf	{} in der Ablage
@@ -718,3 +728,12 @@ Frequent	Häufig
 Pinned	Angeheftet
 Tray icons	Tray-Symbole
 Hidden	Ausgeblendet
+Centred	Zentriert
+From the top	Oben
+Icons on a side dock	Symbole an der Seite des Docks
+Start at the top and add below, or centred along the side	Oben beginnen und unten anfügen, oder an der Seite zentrieren
+Player doesn't report progress	Player meldet keinen Fortschritt
+Lyrics on closed island	Songtexte auf geschlossener Insel
+Show the current line on the closed island while playing	Zeige die aktuelle Zeile bei geschlossenem Island während der Wiedergabe an
+Always show clock in fullscreen	Uhr im Vollbild immer anzeigen
+Keeps the clock pill visible even when a fullscreen app is open	Hält die Uhr-Kapsel auch bei geöffneten Vollbild-Apps sichtbar

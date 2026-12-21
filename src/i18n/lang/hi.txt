@@ -23,6 +23,7 @@ All	सभी
 All apps	सभी ऐप्स
 All day	पूरे दिन
 Allow it in Windows Settings › Privacy & security › Notifications	इसे Windows सेटिंग्स › गोपनीयता और सुरक्षा › सूचनाएँ में अनुमति दें
+Alt+`	Alt+`
 Alt+Space	Alt+Space
 Always	हमेशा
 Animation speed	एनिमेशन गति
@@ -46,6 +47,13 @@ Bluetooth is off	Bluetooth बंद है
 Bottom	नीचे
 Brightness	चमक
 Built-in screen	बिल्ट-इन स्क्रीन
+Click	क्लिक करें
+Ctrl+Shift+Space	Ctrl+Shift+Space
+Hover	होवर
+Open island	आइलैंड खोलें
+Open island key	आइलैंड खोलने की कुंजी
+Opens or closes the island from any app	किसी भी ऐप से आइलैंड को खोलता या बंद करता है
+Point at the closed island, or click it	बंद आइलैंड पर पॉइंट करें, या उस पर क्लिक करें
 Screen {}	स्क्रीन {}
 Brightness can't be changed on this screen	इस स्क्रीन पर चमक नहीं बदली जा सकती
 Busy	व्यस्त
@@ -81,6 +89,7 @@ Close all windows	सभी विंडो बंद करें
 Close window	विंडो बंद करें
 Closed corners	बंद होने पर कोने
 Closed height	बंद होने पर ऊँचाई
+Clock size	घड़ी का आकार
 Closed width	बंद होने पर चौड़ाई
 Closing…	बंद हो रहा है…
 Cloudy	बादल
@@ -264,6 +273,7 @@ Music	संगीत
 Muted	म्यूट
 Muted apps	म्यूट किए गए ऐप्स
 NET	नेटवर्क
+NPU	NPU
 Narrator	कथावाचक
 Nature	प्रकृति
 Nearby sharing	आस-पास साझाकरण
@@ -618,7 +628,7 @@ under 1 min	1 मिनट से कम
 {} h {} min	{} घं. {} मिनट
 {} is out of range	{} रेंज से बाहर है
 {} is ready	{} तैयार है
-{} is taken by another app. Pick other keys in Settings, Tabs.	{} किसी दूसरे ऐप द्वारा उपयोग में है। सेटिंग्स, टैब में दूसरी कुंजियाँ चुनें।
+{} is taken by another app. Pick other keys in Settings.	{} किसी दूसरे ऐप द्वारा उपयोग में है। सेटिंग्स में दूसरी कुंजियाँ चुनें।
 {} min	{} मिनट
 {} more, scroll here	{} और, यहाँ स्क्रॉल करें
 {} on the shelf	शेल्फ़ पर {}
@@ -718,3 +728,12 @@ Frequent	बार-बार
 Pinned	पिन किए गए
 Tray icons	ट्रे आइकन
 Hidden	छिपा हुआ
+Centred	केंद्रित
+From the top	ऊपर से
+Icons on a side dock	किनारे के डॉक पर आइकन
+Start at the top and add below, or centred along the side	ऊपर से शुरू करें और नीचे जोड़ें, या किनारे के साथ केंद्र में रखें
+Player doesn't report progress	प्लेयर प्रगति की जानकारी नहीं देता
+Lyrics on closed island	बंद आइलैंड पर लिरिक्स
+Show the current line on the closed island while playing	प्ले करते समय बंद आइलैंड पर वर्तमान लाइन दिखाएं
+Always show clock in fullscreen	फ़ुलस्क्रीन में घड़ी हमेशा दिखाएँ
+Keeps the clock pill visible even when a fullscreen app is open	फ़ुलस्क्रीन ऐप खुले होने पर भी घड़ी पिल दिखाई देती रहती है

@@ -15,9 +15,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 pub enum Job {
     Search = 1,
     Screenshot = 2,
+    ToggleIsland = 3,
 }
 
-pub const JOBS: [Job; 2] = [Job::Search, Job::Screenshot];
+pub const JOBS: [Job; 3] = [Job::Search, Job::Screenshot, Job::ToggleIsland];
 
 impl Job {
     pub fn from_id(id: usize) -> Option<Job> {
@@ -179,9 +180,11 @@ mod tests {
 
     #[test]
     fn jobs_come_back_from_their_numbers() {
-        for j in JOBS {
+        for (slot, j) in JOBS.into_iter().enumerate() {
+            assert_eq!(j as usize - 1, slot);
             assert_eq!(Job::from_id(j as usize), Some(j));
         }
+        assert_eq!(Job::from_id(3), Some(Job::ToggleIsland));
         assert_eq!(Job::from_id(0), None);
     }
 }

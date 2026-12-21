@@ -111,7 +111,7 @@ struct Place;
 impl Place {
     fn take() -> Option<Place> {
         let more = |n| (n < MOST_RUNNING).then_some(n + 1);
-        RUNNING.try_update(Ordering::SeqCst, Ordering::SeqCst, more).ok().map(|_| Place)
+        RUNNING.fetch_update(Ordering::SeqCst, Ordering::SeqCst, more).ok().map(|_| Place)
     }
 }
 

@@ -23,6 +23,7 @@ All	Todo
 All apps	Todas las aplicaciones
 All day	Todo el día
 Allow it in Windows Settings › Privacy & security › Notifications	Permítelo en Configuración de Windows › Privacidad y seguridad › Notificaciones
+Alt+`	Alt+`
 Alt+Space	Alt+Espacio
 Always	Siempre
 Animation speed	Velocidad de animación
@@ -46,6 +47,13 @@ Bluetooth is off	Bluetooth está desactivado
 Bottom	Inferior
 Brightness	Brillo
 Built-in screen	Pantalla integrada
+Click	Hacer clic
+Ctrl+Shift+Space	Ctrl+Mayús+Espacio
+Hover	Pasar el puntero
+Open island	Abrir isla
+Open island key	Tecla para abrir la isla
+Opens or closes the island from any app	Abre o cierra la isla desde cualquier aplicación
+Point at the closed island, or click it	Apunte a la isla cerrada o haga clic en ella
 Screen {}	Pantalla {}
 Brightness can't be changed on this screen	No se puede cambiar el brillo de esta pantalla
 Busy	Ocupado
@@ -81,6 +89,7 @@ Close all windows	Cerrar todas las ventanas
 Close window	Cerrar ventana
 Closed corners	Esquinas (cerrada)
 Closed height	Alto (cerrada)
+Clock size	Tamaño del reloj
 Closed width	Ancho (cerrada)
 Closing…	Cerrando…
 Cloudy	Nublado
@@ -264,6 +273,7 @@ Music	Música
 Muted	Silenciado
 Muted apps	Aplicaciones silenciadas
 NET	RED
+NPU	NPU
 Narrator	Narrador
 Nature	Naturaleza
 Nearby sharing	Uso compartido en proximidad
@@ -618,7 +628,7 @@ under 1 min	menos de 1 min
 {} h {} min	{} h {} min
 {} is out of range	{} está fuera de alcance
 {} is ready	{} está listo
-{} is taken by another app. Pick other keys in Settings, Tabs.	{} lo usa otra aplicación. Elige otras teclas en Configuración, Pestañas.
+{} is taken by another app. Pick other keys in Settings.	{} lo usa otra aplicación. Elige otras teclas en Configuración.
 {} min	{} min
 {} more, scroll here	{} más, desplázate aquí
 {} on the shelf	{} en el estante
@@ -718,3 +728,12 @@ Frequent	Frecuentes
 Pinned	Anclados
 Tray icons	Iconos de bandeja
 Hidden	Oculta
+Centred	Centrado
+From the top	Arriba
+Icons on a side dock	Iconos en un dock lateral
+Start at the top and add below, or centred along the side	Empezar arriba y añadir debajo, o centrar a lo largo del lateral
+Player doesn't report progress	El reproductor no informa el progreso
+Lyrics on closed island	Letras en la isla cerrada
+Show the current line on the closed island while playing	Mostrar la línea actual en la isla cerrada durante la reproducción
+Always show clock in fullscreen	Mostrar siempre el reloj en pantalla completa
+Keeps the clock pill visible even when a fullscreen app is open	Mantiene visible la píldora del reloj incluso con apps en pantalla completa

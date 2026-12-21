@@ -68,19 +68,31 @@ impl Keyboard {
 
 }
 
-#[derive(Default)]
 pub struct Field {
     pub text: String,
     keys: Keyboard,
     /// Ctrl+A chose all of it: the next key replaces it (#39).
     selected: bool,
+    /// The most characters it takes.
+    most: usize,
+}
+
+impl Default for Field {
+    fn default() -> Self {
+        Field::with_room(MAX_TEXT)
+    }
 }
 
 impl Field {
+    /// A field for longer texts than usual.
+    pub fn with_room(most: usize) -> Field {
+        Field { text: String::new(), keys: Keyboard::default(), selected: false, most }
+    }
+
     /// Being typed into, for a picture: without a window.
     #[cfg(test)]
     pub fn typed(text: &str) -> Field {
-        Field { text: text.into(), keys: Keyboard { active: true, ..Keyboard::default() }, selected: false }
+        Field { text: text.into(), keys: Keyboard { active: true, ..Keyboard::default() }, ..Field::default() }
     }
 
     pub fn active(&self) -> bool {
@@ -112,9 +124,23 @@ impl Field {
         self.text = match c {
             // Backspace or a typed key takes the chosen text away.
             '\u{8}' if was => String::new(),
-            c if was && !c.is_control() => edited("", c),
-            c => edited(&self.text, c),
+            c if was && !c.is_control() => edited("", c, self.most),
+            c => edited(&self.text, c, self.most),
         };
+    }
+
+    /// Adds `text` at the end, or in place of what Ctrl+A chose, as one line:
+    /// a line break in it never counts as Enter. False when nothing changed.
+    pub fn paste(&mut self, text: &str) -> bool {
+        let before = if self.all_selected() { "" } else { self.text.as_str() };
+        let room = self.most.saturating_sub(before.chars().count());
+        let line: String = text.trim().chars().map(|c| if c.is_control() { ' ' } else { c }).take(room).collect();
+        if line.is_empty() {
+            return false;
+        }
+        self.text = format!("{before}{line}");
+        self.selected = false;
+        true
     }
 
     /// Whether Ctrl+A chose all of the text.
@@ -154,8 +180,8 @@ impl Field {
 }
 
 /// `text` after typing `c` (Backspace deletes, Esc clears; other control
-/// characters are ignored). At most `MAX_TEXT` characters.
-fn edited(text: &str, c: char) -> String {
+/// characters are ignored). At most `most` characters.
+fn edited(text: &str, c: char, most: usize) -> String {
     match c {
         '\u{8}' => {
             let mut s = text.to_string();
@@ -163,7 +189,7 @@ fn edited(text: &str, c: char) -> String {
             s
         }
         '\u{1b}' => String::new(),
-        c if c.is_control() || text.chars().count() >= MAX_TEXT => text.to_string(),
+        c if c.is_control() || text.chars().count() >= most => text.to_string(),
         c => format!("{text}{c}"),
     }
 }
@@ -186,14 +212,37 @@ mod tests {
 
     #[test]
     fn typing_edits_the_text() {
-        assert_eq!(edited("ab", 'c'), "abc");
-        assert_eq!(edited("abc", '\u{8}'), "ab");
-        assert_eq!(edited("", '\u{8}'), "");
-        assert_eq!(edited("abc", '\u{1b}'), "");
-        assert_eq!(edited("ab", '\r'), "ab");
-        assert_eq!(edited("ab", 'é'), "abé");
+        assert_eq!(edited("ab", 'c', MAX_TEXT), "abc");
+        assert_eq!(edited("abc", '\u{8}', MAX_TEXT), "ab");
+        assert_eq!(edited("", '\u{8}', MAX_TEXT), "");
+        assert_eq!(edited("abc", '\u{1b}', MAX_TEXT), "");
+        assert_eq!(edited("ab", '\r', MAX_TEXT), "ab");
+        assert_eq!(edited("ab", 'é', MAX_TEXT), "abé");
         let long = "x".repeat(MAX_TEXT);
-        assert_eq!(edited(&long, 'y'), long);
+        assert_eq!(edited(&long, 'y', MAX_TEXT), long);
+    }
+
+    #[test]
+    fn what_is_pasted_is_one_line_at_the_end_or_in_place_of_the_chosen() {
+        let mut f = Field::typed("a ");
+        assert!(f.paste(" b\r\nc\r\n"));
+        assert_eq!(f.text, "a b  c");
+        f.type_char(CTRL_A);
+        assert!(f.paste("new") && !f.all_selected());
+        assert_eq!(f.text, "new");
+        assert!(!f.paste("\r\n"), "nothing to add");
+    }
+
+    #[test]
+    fn a_field_takes_no_more_than_it_has_room_for() {
+        let mut f = Field::with_room(100);
+        assert!(f.paste(&"x".repeat(500)));
+        f.type_char('y');
+        assert_eq!(f.text, "x".repeat(100));
+        assert!(!f.paste("z"));
+        let mut usual = Field::default();
+        usual.paste(&"x".repeat(500));
+        assert_eq!(usual.text.len(), MAX_TEXT);
     }
 
     #[test]

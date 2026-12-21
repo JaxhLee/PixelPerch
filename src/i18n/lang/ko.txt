@@ -23,6 +23,7 @@ All	전체
 All apps	모든 앱
 All day	종일
 Allow it in Windows Settings › Privacy & security › Notifications	Windows 설정 › 개인 정보 및 보안 › 알림에서 허용하세요
+Alt+`	Alt+`
 Alt+Space	Alt+Space
 Always	항상
 Animation speed	애니메이션 속도
@@ -46,6 +47,13 @@ Bluetooth is off	Bluetooth가 꺼져 있음
 Bottom	아래쪽
 Brightness	밝기
 Built-in screen	내장 화면
+Click	클릭
+Ctrl+Shift+Space	Ctrl+Shift+Space
+Hover	마우스 올리기
+Open island	아일랜드 열기
+Open island key	아일랜드 열기 키
+Opens or closes the island from any app	어떤 앱에서든 아일랜드를 열거나 닫습니다
+Point at the closed island, or click it	닫힌 아일랜드에 마우스를 올리거나 클릭하세요
 Screen {}	화면 {}
 Brightness can't be changed on this screen	이 화면에서는 밝기를 변경할 수 없습니다
 Busy	바쁨
@@ -81,6 +89,7 @@ Close all windows	모든 창 닫기
 Close window	창 닫기
 Closed corners	닫힘 상태 모서리
 Closed height	닫힘 상태 높이
+Clock size	시계 크기
 Closed width	닫힘 상태 너비
 Closing…	닫는 중…
 Cloudy	흐림
@@ -264,6 +273,7 @@ Music	음악
 Muted	음소거됨
 Muted apps	음소거된 앱
 NET	네트워크
+NPU	NPU
 Narrator	내레이터
 Nature	자연
 Nearby sharing	근거리 공유
@@ -618,7 +628,7 @@ under 1 min	1분 미만
 {} h {} min	{}시간 {}분
 {} is out of range	{}이(가) 범위를 벗어났습니다
 {} is ready	{} 준비됨
-{} is taken by another app. Pick other keys in Settings, Tabs.	{}은(는) 다른 앱에서 사용 중입니다. 설정의 탭에서 다른 키를 선택하세요.
+{} is taken by another app. Pick other keys in Settings.	{}은(는) 다른 앱에서 사용 중입니다. 설정에서 다른 키를 선택하세요.
 {} min	{}분
 {} more, scroll here	{}개 더 있음, 여기서 스크롤
 {} on the shelf	선반에 {}개
@@ -718,3 +728,12 @@ Frequent	자주 사용
 Pinned	고정됨
 Tray icons	트레이 아이콘
 Hidden	숨김
+Centred	가운데
+From the top	위에서
+Icons on a side dock	측면 독의 아이콘
+Start at the top and add below, or centred along the side	위에서 시작해 아래에 추가하거나 측면을 따라 가운데 정렬
+Player doesn't report progress	플레이어가 재생 진행률을 제공하지 않습니다
+Lyrics on closed island	닫힌 아일랜드에 가사 표시
+Show the current line on the closed island while playing	재생 중 닫힌 아일랜드에 현재 가사 줄을 표시합니다
+Always show clock in fullscreen	전체 화면에서도 시계 항상 표시
+Keeps the clock pill visible even when a fullscreen app is open	전체 화면 앱이 열려 있어도 시계 알약을 계속 표시합니다
