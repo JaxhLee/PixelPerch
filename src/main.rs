@@ -41,6 +41,7 @@ mod update;
 mod wallpaper;
 mod widgets;
 mod window;
+mod winver;
 
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, LPARAM, WPARAM};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};

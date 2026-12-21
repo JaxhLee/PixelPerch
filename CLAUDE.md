@@ -246,6 +246,9 @@ gives it to the exe in its folder.
   setup must not belong to it: as built, the manifest names a package that
   doesn't exist (`PixelPerch.SetupApp`), and installing writes the same bytes
   with `PixelPerch.Personal`. Both names have the same length on purpose.
+- Windows 10 and ARM64 have packages of their own (`pixelperch-win10.msix`,
+  `pixelperch-arm64.msix`) with a second certificate, made by
+  `make-package.ps1 -Others`, so nobody on Windows 11 is asked again.
 - The certificate's key was destroyed after signing (`make-package.ps1`), so
   trusting it can't be abused. A new package therefore means a new certificate
   and one more administrator question for everybody. Avoid changing
@@ -497,4 +500,7 @@ The wiki is a git repository of its own (`PixelPerch.wiki.git`, branch
 - Two screens with different scales have only been tested as logic.
 - Converting while the user's own Office is open, and icons of administrator
   programs that identify themselves only by GUID.
-- Windows on ARM: the x64 build should run emulated; nobody has tried.
+- ARM64: compiles here (`cargo check --target aarch64-pc-windows-msvc`); linking
+  needs Visual Studio's ARM64 build tools. `release.ps1 -Arm64` makes its files.
+- Windows 10 (build 19041 on, `src/winver.rs`): only its look was drawn here
+  (`NP_AS_10=1` in tests). It has not run on a Windows 10 PC, the dock least of all.

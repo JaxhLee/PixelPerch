@@ -14,7 +14,11 @@ const GLASS_NO_BLUR_ALPHA: u8 = 0xAC;
 
 /// Windows' "Transparency effects" switch (Settings > Personalisation >
 /// Colours). When it is off, Windows draws every blur as a flat colour.
+/// Windows 10 has no blur for windows like ours.
 pub fn transparency_enabled() -> bool {
+    if !crate::winver::is_11() {
+        return false;
+    }
     let mut v = 1u32;
     let mut len = size_of::<u32>() as u32;
     let r = unsafe {
