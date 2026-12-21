@@ -38,6 +38,7 @@ Auto
 Auto-hide
 Automatic
 Background
+Backup
 Badge style
 Battery opens
 Behaviour
@@ -145,6 +146,7 @@ Energy saver
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
 Events from the calendars you use
 Every screen
+Export
 Extend
 Fetched from LRCLIB using only the song title and artist
 File shelf
@@ -444,12 +446,15 @@ Remove PixelPerch from this PC?
 Removing. Windows may ask for your permission…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.
 Restart
+Restore
+Restore and restart
 Right
 Rose
 Same as Windows
 Saved as {}
 Saved just now
 Saved {} ago
+Saved. Anyone who has the file can read the notes in it.
 Say Yes when Windows asks
 Screen
 Screen time
@@ -470,6 +475,7 @@ Setting up
 Settings
 Settings and clipboard history live here
 Settings error
+Settings, notes, tasks and reminders in one file
 Shape
 Show Windows taskbar
 Show Windows' taskbar
@@ -538,6 +544,8 @@ That picture couldn't be written
 That time is over
 The AI tab is full: hide one to add another.
 The Windows logo in your accent colour, or in Windows' blue
+The backup couldn't be restored. Nothing was changed.
+The backup couldn't be saved.
 The clipboard has no link or program path.
 The closed island stays a thin line; hover it to see the music
 The dock sits in the middle of this edge
@@ -570,8 +578,10 @@ This file can't be read: {}
 This file couldn't be converted
 This file isn't whole ({} names)
 This is PixelPerch {}
+This is no PixelPerch backup, or it is damaged.
 This is the newest
 This needs Microsoft Office or LibreOffice
+This replaces your settings, notes, tasks and reminders.
 Thunderstorm
 Time's up
 Timer

@@ -728,3 +728,13 @@ Frequent	Частые
 Pinned	Закреплённые
 Tray icons	Значки в трее
 Hidden	Скрыт
+Backup	Резервная копия
+Settings, notes, tasks and reminders in one file	Параметры, заметки, задачи и напоминания в одном файле
+Export	Экспорт
+Restore	Восстановить
+Restore and restart	Восстановить и перезапустить
+Saved. Anyone who has the file can read the notes in it.	Сохранено. Любой, у кого есть этот файл, может прочитать заметки в нём.
+This replaces your settings, notes, tasks and reminders.	Это заменит ваши параметры, заметки, задачи и напоминания.
+The backup couldn't be saved.	Не удалось сохранить резервную копию.
+This is no PixelPerch backup, or it is damaged.	Это не резервная копия PixelPerch, или она повреждена.
+The backup couldn't be restored. Nothing was changed.	Не удалось восстановить резервную копию. Ничего не изменено.

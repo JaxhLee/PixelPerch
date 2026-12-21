@@ -728,3 +728,13 @@ Frequent	자주 사용
 Pinned	고정됨
 Tray icons	트레이 아이콘
 Hidden	숨김
+Backup	백업
+Settings, notes, tasks and reminders in one file	설정, 메모, 작업, 미리 알림을 파일 하나에
+Export	내보내기
+Restore	복원
+Restore and restart	복원하고 다시 시작
+Saved. Anyone who has the file can read the notes in it.	저장했습니다. 이 파일이 있는 사람은 안의 메모를 읽을 수 있습니다.
+This replaces your settings, notes, tasks and reminders.	지금의 설정, 메모, 작업, 미리 알림을 바꿉니다.
+The backup couldn't be saved.	백업을 저장하지 못했습니다.
+This is no PixelPerch backup, or it is damaged.	PixelPerch 백업이 아니거나 손상된 파일입니다.
+The backup couldn't be restored. Nothing was changed.	백업을 복원하지 못했습니다. 바뀐 것은 없습니다.

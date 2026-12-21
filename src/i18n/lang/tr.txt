@@ -728,3 +728,13 @@ Frequent	Sık kullanılanlar
 Pinned	Sabitlenenler
 Tray icons	Tepsi simgeleri
 Hidden	Gizli
+Backup	Yedek
+Settings, notes, tasks and reminders in one file	Ayarlar, notlar, görevler ve anımsatıcılar tek dosyada
+Export	Dışa aktar
+Restore	Geri yükle
+Restore and restart	Geri yükle ve yeniden başlat
+Saved. Anyone who has the file can read the notes in it.	Kaydedildi. Dosyaya sahip olan herkes içindeki notları okuyabilir.
+This replaces your settings, notes, tasks and reminders.	Ayarlarınızın, notlarınızın, görevlerinizin ve anımsatıcılarınızın yerine geçer.
+The backup couldn't be saved.	Yedek kaydedilemedi.
+This is no PixelPerch backup, or it is damaged.	Bu bir PixelPerch yedeği değil ya da bozuk.
+The backup couldn't be restored. Nothing was changed.	Yedek geri yüklenemedi. Hiçbir şey değiştirilmedi.

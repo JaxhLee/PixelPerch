@@ -60,10 +60,11 @@ fn folder() -> PathBuf {
 
 /// UI thread: starts looking, or only when asked to (`by_itself` off).
 pub fn sync(by_itself: bool, tx: &EventSender) {
+    // The Store's copy needs it too, to start again after a restore.
+    TO_APP.set(Some(tx.clone()));
     if STORE {
         return;
     }
-    TO_APP.set(Some(tx.clone()));
     THREAD.with_borrow_mut(|t| {
         if t.as_ref().is_some_and(|(b, _)| *b == by_itself) {
             return;
@@ -94,9 +95,18 @@ pub fn check_now() {
 
 /// From the Settings window: the app is to do it.
 pub fn ask_install() {
+    ask(TrayCommand::Update);
+}
+
+/// The same for starting again (a backup is put in place then).
+pub fn ask_restart() {
+    ask(TrayCommand::Restart);
+}
+
+fn ask(what: TrayCommand) {
     TO_APP.with_borrow(|t| {
         if let Some(tx) = t {
-            tx.send(AppEvent::Run(TrayCommand::Update));
+            tx.send(AppEvent::Run(what));
         }
     });
 }

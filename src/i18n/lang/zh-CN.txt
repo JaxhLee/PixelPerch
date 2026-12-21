@@ -728,3 +728,13 @@ Frequent	常用
 Pinned	已固定
 Tray icons	托盘图标
 Hidden	隐藏
+Backup	备份
+Settings, notes, tasks and reminders in one file	设置、笔记、任务和提醒都在一个文件里
+Export	导出
+Restore	恢复
+Restore and restart	恢复并重启
+Saved. Anyone who has the file can read the notes in it.	已保存。拿到这个文件的人都能看到里面的笔记。
+This replaces your settings, notes, tasks and reminders.	这会替换你的设置、笔记、任务和提醒。
+The backup couldn't be saved.	无法保存备份。
+This is no PixelPerch backup, or it is damaged.	这不是 PixelPerch 备份，或者文件已损坏。
+The backup couldn't be restored. Nothing was changed.	无法恢复备份。没有任何更改。

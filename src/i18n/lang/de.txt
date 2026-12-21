@@ -728,3 +728,13 @@ Frequent	Häufig
 Pinned	Angeheftet
 Tray icons	Tray-Symbole
 Hidden	Ausgeblendet
+Backup	Sicherung
+Settings, notes, tasks and reminders in one file	Einstellungen, Notizen, Aufgaben und Erinnerungen in einer Datei
+Export	Exportieren
+Restore	Wiederherstellen
+Restore and restart	Wiederherstellen und neu starten
+Saved. Anyone who has the file can read the notes in it.	Gespeichert. Wer die Datei hat, kann die Notizen darin lesen.
+This replaces your settings, notes, tasks and reminders.	Das ersetzt deine Einstellungen, Notizen, Aufgaben und Erinnerungen.
+The backup couldn't be saved.	Die Sicherung konnte nicht gespeichert werden.
+This is no PixelPerch backup, or it is damaged.	Das ist keine PixelPerch-Sicherung, oder sie ist beschädigt.
+The backup couldn't be restored. Nothing was changed.	Die Sicherung konnte nicht wiederhergestellt werden. Nichts wurde geändert.

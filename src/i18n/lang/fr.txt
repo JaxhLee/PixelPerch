@@ -728,3 +728,13 @@ Frequent	Fréquents
 Pinned	Épinglés
 Tray icons	Icônes de notification
 Hidden	Masqué
+Backup	Sauvegarde
+Settings, notes, tasks and reminders in one file	Paramètres, notes, tâches et rappels dans un seul fichier
+Export	Exporter
+Restore	Restaurer
+Restore and restart	Restaurer et redémarrer
+Saved. Anyone who has the file can read the notes in it.	Enregistré. Toute personne qui a le fichier peut lire les notes qu’il contient.
+This replaces your settings, notes, tasks and reminders.	Cela remplace vos paramètres, notes, tâches et rappels.
+The backup couldn't be saved.	La sauvegarde n’a pas pu être enregistrée.
+This is no PixelPerch backup, or it is damaged.	Ce n’est pas une sauvegarde PixelPerch, ou elle est endommagée.
+The backup couldn't be restored. Nothing was changed.	La sauvegarde n’a pas pu être restaurée. Rien n’a été modifié.

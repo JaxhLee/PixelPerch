@@ -728,3 +728,13 @@ Frequent	よく使う
 Pinned	ピン留め済み
 Tray icons	トレイアイコン
 Hidden	非表示
+Backup	バックアップ
+Settings, notes, tasks and reminders in one file	設定、メモ、タスク、リマインダーを 1 つのファイルに
+Export	エクスポート
+Restore	復元
+Restore and restart	復元して再起動
+Saved. Anyone who has the file can read the notes in it.	保存しました。このファイルを持っている人は中のメモを読めます。
+This replaces your settings, notes, tasks and reminders.	現在の設定、メモ、タスク、リマインダーが置き換えられます。
+The backup couldn't be saved.	バックアップを保存できませんでした。
+This is no PixelPerch backup, or it is damaged.	PixelPerch のバックアップではないか、壊れています。
+The backup couldn't be restored. Nothing was changed.	バックアップを復元できませんでした。何も変更されていません。

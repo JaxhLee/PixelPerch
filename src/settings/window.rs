@@ -39,6 +39,7 @@ use super::edit::{toml_array, toml_string};
 use crate::calendar::feeds::{self, Check};
 use super::model::{Control, Page, Row, cards, chosen_language, languages, pages, slider_toml, slider_value, toggle_panel};
 use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, faint, lit};
+use crate::backup;
 use crate::config::{self, Config, Rgba, Theme};
 use crate::i18n::{tr, trf};
 use crate::layout::RectF;
@@ -106,6 +107,11 @@ enum Hit {
     Unskip(String),
     OpenData,
     OpenConfig,
+    /// Save a backup, choose one, put the chosen one in place, or not.
+    Export,
+    ChooseBackup,
+    Restore,
+    ForgetBackup,
     Project,
     Support,
     CheckUpdate,
@@ -121,6 +127,8 @@ const TIMER_APPS: usize = 2;
 const CHECK_MS: u32 = 250;
 /// Redraws a switch while it slides.
 const TIMER_SLIDE: usize = 3;
+/// Looks again while Windows' dialog for a backup is up.
+const TIMER_BACKUP: usize = 4;
 const SLIDE_FRAME_MS: u32 = 15;
 
 struct Win {
@@ -309,6 +317,13 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
 
 impl Win {
     fn new(hwnd: HWND, dev: RenderDevice, scale: f32) -> Result<Win> {
+        // What an earlier window was told is no news; a dialog still up is.
+        backup::forget();
+        if backup::state() == backup::State::Choosing {
+            unsafe {
+                SetTimer(Some(hwnd), TIMER_BACKUP, CHECK_MS, None);
+            }
+        }
         let c = &dev.compositor;
         let interop: ICompositorDesktopInterop = c.cast()?;
         let target = unsafe { interop.CreateDesktopWindowTarget(hwnd, false)? };
@@ -436,6 +451,14 @@ impl Win {
                 if feeds::check() != Check::Checking {
                     unsafe {
                         let _ = KillTimer(Some(self.hwnd), TIMER_CHECK);
+                    }
+                }
+                self.redraw();
+            }
+            WM_TIMER if wparam.0 == TIMER_BACKUP => {
+                if backup::state() != backup::State::Choosing {
+                    unsafe {
+                        let _ = KillTimer(Some(self.hwnd), TIMER_BACKUP);
                     }
                 }
                 self.redraw();
@@ -585,6 +608,18 @@ impl Win {
             }
             Hit::OpenData => shell_open(&config::data_dir().to_string_lossy()),
             Hit::OpenConfig => shell_open(&config::config_path().to_string_lossy()),
+            Hit::Export | Hit::ChooseBackup => {
+                if matches!(hit, Hit::Export) { backup::export() } else { backup::choose() }
+                unsafe {
+                    SetTimer(Some(self.hwnd), TIMER_BACKUP, CHECK_MS, None);
+                }
+            }
+            Hit::Restore => {
+                if backup::restore() {
+                    crate::update::ask_restart();
+                }
+            }
+            Hit::ForgetBackup => backup::forget(),
             Hit::Project => shell_open(crate::update::PAGE),
             Hit::Support => shell_open(crate::update::SPONSOR),
             Hit::CheckUpdate => crate::update::check_now(),
@@ -886,6 +921,7 @@ impl View {
                 self.draw_chips(p, r, &self.cfg.clipboard.skip_apps, hint, Hit::Unskip, hits);
             }
             Control::DataFolder => draw_data(p, &self.ptr, r, hits),
+            Control::Backup => draw_backup(p, &self.ptr, r, &backup::state(), hits),
             Control::Updates => draw_updates(p, &self.ptr, r, &crate::update::status(), hits),
             Control::Language => self.draw_languages(p, r, hits),
             Control::Calendars => {
@@ -1112,6 +1148,7 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
         Control::Player => apps::player_height(cfg, w),
         Control::Muted | Control::Skipped => 100.0,
         Control::DataFolder => 150.0,
+        Control::Backup => if backup_words(&backup::state()).is_some() { 134.0 } else { 108.0 },
         Control::Updates => 112.0,
         Control::Calendars => calendars::height(feeds::feeds().len()),
         Control::Language => language_height(w),
@@ -1154,6 +1191,28 @@ fn draw_buttons<const N: usize>(p: &mut Painter, ptr: &Pointer, mut x: f32, y: f
         let b = widgets::button(p, ptr, x, y, label);
         hits.push((b, hit));
         x += b.w + 10.0;
+    }
+}
+
+fn backup_words(s: &backup::State) -> Option<&'static str> {
+    use backup::State;
+    match s {
+        State::Idle | State::Choosing => None,
+        State::Saved => Some(tr("Saved. Anyone who has the file can read the notes in it.")),
+        State::Ready => Some(tr("This replaces your settings, notes, tasks and reminders.")),
+        State::Trouble(t) => Some(tr(t)),
+    }
+}
+
+fn draw_backup(p: &mut Painter, ptr: &Pointer, r: RectF, s: &backup::State, hits: &mut Vec<(RectF, Hit)>) {
+    let buttons = match s {
+        backup::State::Ready => [(tr("Restore and restart"), Hit::Restore), (tr("Cancel"), Hit::ForgetBackup)],
+        _ => [(tr("Export"), Hit::Export), (tr("Restore"), Hit::ChooseBackup)],
+    };
+    draw_buttons(p, ptr, r.x + INSET, r.y + 62.0, buttons, hits);
+    if let Some(words) = backup_words(s) {
+        let st = TextStyle { size: 12.0, color: faint(0xD8), ..TextStyle::default() };
+        p.text(words, RectF { x: r.x + INSET, y: r.y + 104.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
     }
 }
 
@@ -1365,6 +1424,13 @@ mod tests {
     #[ignore = "pictures to look at"]
     fn picture_settings_about() {
         drawn("settings-about", &view("Data & about", Pointer::default()));
+        backup::pretend_chosen(&std::env::temp_dir().join("no-such-folder"));
+        crate::i18n::set(crate::i18n::Lang::De);
+        let mut narrow = view("Data & about", Pointer::default());
+        narrow.size = (MIN_W, MIN_H - 32.0);
+        crate::ui::painter::shot::take("settings-backup-narrow", MIN_W as u32, (MIN_H - 32.0) as u32, |p| narrow.draw(p, true, &mut Vec::new()));
+        crate::i18n::set(crate::i18n::Lang::En);
+        backup::forget();
     }
 
     #[test]

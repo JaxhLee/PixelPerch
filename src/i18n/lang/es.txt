@@ -728,3 +728,13 @@ Frequent	Frecuentes
 Pinned	Anclados
 Tray icons	Iconos de bandeja
 Hidden	Oculta
+Backup	Copia de seguridad
+Settings, notes, tasks and reminders in one file	Configuración, notas, tareas y recordatorios en un solo archivo
+Export	Exportar
+Restore	Restaurar
+Restore and restart	Restaurar y reiniciar
+Saved. Anyone who has the file can read the notes in it.	Guardado. Quien tenga el archivo puede leer las notas que contiene.
+This replaces your settings, notes, tasks and reminders.	Esto reemplaza tu configuración, notas, tareas y recordatorios.
+The backup couldn't be saved.	No se pudo guardar la copia de seguridad.
+This is no PixelPerch backup, or it is damaged.	No es una copia de seguridad de PixelPerch, o está dañada.
+The backup couldn't be restored. Nothing was changed.	No se pudo restaurar la copia de seguridad. No se ha cambiado nada.
