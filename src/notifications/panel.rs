@@ -352,7 +352,7 @@ impl Panel for NotifPanel {
                 let tx = ctx.tx.clone();
                 crate::net::spawn("identity", move || {
                     let exe = std::env::current_exe().unwrap_or_default();
-                    tx.send(AppEvent::Identity(identity::register(exe.parent().unwrap_or(&exe), true)));
+                    tx.send(AppEvent::Identity(identity::set_up(&exe)));
                 });
             }
             NotifAction::DismissAll => {

@@ -5,7 +5,9 @@
 #   ... the same with -Publish: commits, tags, pushes and puts it on GitHub
 #
 # Needs the private key made by make-keys.ps1, and for -Publish the GitHub
-# CLI (gh), signed in. Installed copies find the release within ten minutes.
+# CLI (gh), signed in. Installed copies find the release within an hour.
+# Since 1.4.0 always with -Arm64: ARM copies look for update-arm64.json in the
+# newest release, and find no update in one without it.
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [string]$Notes = '',
@@ -64,7 +66,13 @@ try {
         $box = Join-Path $dist 'portable'
         Remove-Item -Recurse -Force $box -ErrorAction SilentlyContinue
         New-Item -ItemType Directory -Force "$box\PixelPerch" | Out-Null
-        Copy-Item $kind.Exe "$box\PixelPerch\pixelperch.exe"
+        # Named as the app, not as a setup (see src\setup\identity.rs): else
+        # Windows never gives it notifications (#253).
+        $latin = [Text.Encoding]::GetEncoding(28591)
+        $program = $latin.GetString([IO.File]::ReadAllBytes((Join-Path $root $kind.Exe)))
+        $asSetup = 'packageName="PixelPerch.SetupApp"'
+        if ([regex]::Matches($program, [regex]::Escape($asSetup)).Count -ne 1) { throw 'The program names its package more or less than once' }
+        [IO.File]::WriteAllBytes("$box\PixelPerch\pixelperch.exe", $latin.GetBytes($program.Replace($asSetup, 'packageName="PixelPerch.Personal"')))
         Compress-Archive -Path "$box\PixelPerch" -DestinationPath $zip -Force
         Remove-Item -Recurse -Force $box
         $setup, $zip, $offer

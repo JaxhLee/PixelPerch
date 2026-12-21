@@ -202,6 +202,25 @@ pub fn register(dir: &Path, ask: bool) -> Outcome {
     if crate::store::STORE || registered().iter().any(|p| is_current(p, dir)) {
         return Outcome::Done;
     }
+    give(dir, ask)
+}
+
+/// For the running app at `exe`, which has no identity. Being registered
+/// isn't enough then: the program may carry the setup's name (#253), or
+/// Windows has lost track of the package, so it is registered again.
+pub fn set_up(exe: &Path) -> Outcome {
+    if crate::store::STORE {
+        return Outcome::Done;
+    }
+    let dir = exe.parent().unwrap_or(exe);
+    match super::install::become_app(exe) {
+        Ok(true) => register(dir, true),
+        Ok(false) => give(dir, true),
+        Err(e) => Outcome::Failed(e),
+    }
+}
+
+fn give(dir: &Path, ask: bool) -> Outcome {
     if !trusted() {
         match ask.then(|| as_admin(super::TRUST)) {
             Some(Outcome::Done) => {}
