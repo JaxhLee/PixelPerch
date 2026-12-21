@@ -160,11 +160,13 @@ fn has_font(dwrite: &IDWriteFactory, name: PCWSTR) -> bool {
     }
 }
 
-/// Windows 10's icon font lacks this one of ours; the rest are the same.
+/// Windows 10's icon font lacks these two of ours; the rest are the same.
+/// Both stand-ins were seen on a real Windows 10 22H2 (#295).
 fn old_glyph(glyph: char) -> char {
     match glyph {
-        // "Blocked" as "Block contact".
-        '\u{E733}' => '\u{E8F8}',
+        // "Blocked", and the shelf's "Move" as "Move to folder".
+        '\u{E733}' => '\u{ECE4}',
+        '\u{E7C2}' => '\u{E8DE}',
         other => other,
     }
 }
