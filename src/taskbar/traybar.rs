@@ -183,6 +183,7 @@ impl Host {
         }
         let scale = self.bars[i].monitor.scale;
         let shown = self.tray_view.shown.clone();
+        let scale = scale * self.bars[i].status_scale();
         let cells = shown.iter().map(|ic| self.tray_bitmap(ic, scale)).collect();
         let open = self.flyout.as_ref().is_some_and(|f| f.flyout.kind == FlyoutKind::TrayOverflow && f.bar == i);
         (cells, (!self.tray_view.more.is_empty()).then_some(open))
