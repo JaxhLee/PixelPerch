@@ -256,8 +256,8 @@ gives it to the exe in its folder.
 - The setup runs in the downloads folder and asks for an administrator, so it
   loads DLLs only from System32 (`build.rs`, `setup::run`). Keep that.
 
-**Updates** (`src/update/`). 20 seconds after the start and then every ten
-minutes, the app reads `update.json` from the newest GitHub release. It holds
+**Updates** (`src/update/`). 20 seconds after the start and then every hour,
+the app reads `update.json` (ARM64 uses `update-arm64.json`) from the newest GitHub release. It holds
 the version, size, SHA-256 and an ECDSA P-256 signature over all three, checked
 with `res\update-key.txt`. A newer version is fetched, checked, and offered; it
 is installed only on a click.
@@ -468,8 +468,14 @@ Since then, work follows GitHub issues: each fix is its own commit naming the
 issue, the issue is closed with "coming in the next update", and releases
 gather several days of fixes.
 
-Latest release: 1.3.0 (2026-12-16), the most stable one so far, and about 2.9 MB
-instead of 5.2. New in it, and where it is:
+Fork 1.4.1 retains the custom dock and signed JaxhLee feed. Build both
+architectures. Use `scripts/release.ps1 -Arm64` with the existing fork key.
+The status order is resolved in config and shared by layout and hit testing.
+Keep `bar::status_scale` independent of button spacing. A tucked dock uses
+a five-second monotonic flash deadline before the configured leave delay.
+Backup and restore live in `src/backup.rs`.
+
+Earlier upstream features from 1.3.0:
 
 - **Opacity** (`[island] opacity`, 20 to 100): `Theme::with_opacity`. One the
   user chose skips the minimum `render::glass_tint` keeps when there is no blur.

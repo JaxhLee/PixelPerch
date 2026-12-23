@@ -4,7 +4,7 @@
 
 # PixelPerch
 
-**A Dynamic Island and a glass dock for Windows 11. One small file, written in Rust.**
+**A Dynamic Island and a glass dock for Windows 10 and 11, written in Rust.**
 
 [![Latest release](https://img.shields.io/github/v/release/JaxhLee/PixelPerch)](https://github.com/JaxhLee/PixelPerch/releases/latest)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
@@ -42,7 +42,10 @@ settings and more. If you like, it also replaces the taskbar with a glass dock.
 
 ## Install
 
-Use Windows 11 x64. Only one copy can run at a time. To switch from the
+Use Windows 11 or Windows 10 version 2004 (build 19041) or later.
+For Windows on ARM, download the [ARM64 setup](https://github.com/JaxhLee/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe)
+or [ARM64 portable archive](https://github.com/JaxhLee/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip).
+Only one copy can run at a time. To switch from the
 upstream project, back up your data and install this fork manually once.
 The Microsoft Store distributes the upstream version.
 
@@ -200,6 +203,28 @@ the tiles for the second page. What your PC doesn't have, such as Wi-Fi on a
 desktop with a cable, is grey and comes last.
 
 ## The dock
+
+In `data/config.toml`, use `status_order` in the existing `[taskbar]`
+section to arrange the status area. The first occurrence of each item
+wins. Omitted items follow in their usual order.
+
+```toml
+status_order = ["tray", "mic", "language", "network", "sound", "quick", "battery", "clock"]
+```
+
+Status controls follow the resting icon size up to 150%, within the space
+available for the clock. App spacing and hover zoom do not enlarge them.
+A flashing window can reveal a tucked dock for five seconds. Fullscreen
+apps keep their screen clear.
+
+### Backup and restore
+
+**Settings → Data & about → Backup** exports settings, notes, tasks and
+reminders. Keep the file private. It contains readable data. Restore
+checks the file and saves a copy of replaced data in `before-restore`.
+Clipboard history, screen time and calendar links are excluded.
+
+### Dock controls
 
 ![The dock](docs/pictures/dock.png)
 
