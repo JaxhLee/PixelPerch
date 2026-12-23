@@ -31,6 +31,7 @@ pub enum Control {
     Slider { table: &'static str, key: &'static str, min: f32, max: f32, step: f32, unit: &'static str, get: fn(&Config) -> f32 },
     /// One tab on or off (the top-level `panels` list).
     Panel(&'static str),
+    StatusOrder,
     /// Theme cards with colour swatches (top-level `theme`).
     Themes,
     /// Apps whose copies the clipboard skips, as chips; × keeps them again.
@@ -84,6 +85,7 @@ impl Control {
                 | Control::Muted
                 | Control::Skipped
                 | Control::DataFolder
+                | Control::StatusOrder
                 | Control::Backup
                 | Control::Updates
                 | Control::Calendars
@@ -384,6 +386,8 @@ pub fn pages() -> Vec<Page> {
                         },
                     },
                 ),
+                row(k!("Status icon size"), "", slider("taskbar", "status_size", 75.0, 150.0, 5.0, "%", |cfg| cfg.taskbar.status_percent())),
+                row(k!("Status area order"), k!("Drag items to reorder them"), Control::StatusOrder),
                 row(k!("Unread badges"), k!("Counts an app's new notifications on its icon"), toggle("taskbar", "badges", |c| c.taskbar.badges)).apart(),
                 row(
                     k!("Badge style"),
@@ -670,7 +674,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "autohide", "hide", "under", "monitors", "apps", "tray", "badges", "badge_style", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "battery", "quick", "quick_windows", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "zoom_percent", "speed", "height", "icons", "app_spacing", "hover_radius", "gap"]
+            ["enabled", "shape", "width", "edge", "autohide", "hide", "under", "monitors", "apps", "tray", "status_size", "badges", "badge_style", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "battery", "quick", "quick_windows", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "zoom_percent", "speed", "height", "icons", "app_spacing", "hover_radius", "gap"]
         );
     }
 

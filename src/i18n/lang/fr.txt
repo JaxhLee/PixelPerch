@@ -738,3 +738,8 @@ This replaces your settings, notes, tasks and reminders.	Cela remplace vos param
 The backup couldn't be saved.	La sauvegarde n’a pas pu être enregistrée.
 This is no PixelPerch backup, or it is damaged.	Ce n’est pas une sauvegarde PixelPerch, ou elle est endommagée.
 The backup couldn't be restored. Nothing was changed.	La sauvegarde n’a pas pu être restaurée. Rien n’a été modifié.
+Battery	Batterie
+Drag items to reorder them	Faites glisser les éléments pour les réorganiser
+Network	Réseau
+Status area order	Ordre de la zone d’état
+Status icon size	Taille des icônes d’état

@@ -738,3 +738,8 @@ This replaces your settings, notes, tasks and reminders.	지금의 설정, 메�
 The backup couldn't be saved.	백업을 저장하지 못했습니다.
 This is no PixelPerch backup, or it is damaged.	PixelPerch 백업이 아니거나 손상된 파일입니다.
 The backup couldn't be restored. Nothing was changed.	백업을 복원하지 못했습니다. 바뀐 것은 없습니다.
+Battery	배터리
+Drag items to reorder them	항목을 끌어 순서를 바꾸세요
+Network	네트워크
+Status area order	상태 영역 순서
+Status icon size	상태 아이콘 크기

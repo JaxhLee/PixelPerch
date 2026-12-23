@@ -468,10 +468,12 @@ Since then, work follows GitHub issues: each fix is its own commit naming the
 issue, the issue is closed with "coming in the next update", and releases
 gather several days of fixes.
 
-Fork 1.4.1 retains the custom dock and signed JaxhLee feed. Build both
+Fork 1.4.2 retains the custom dock and signed JaxhLee feed. Build both
 architectures. Use `scripts/release.ps1 -Arm64` with the existing fork key.
 The status order is resolved in config and shared by layout and hit testing.
-Keep `bar::status_scale` independent of button spacing. A tucked dock uses
+Keep `bar::status_scale` independent of button spacing and app size.
+Settings writes `status_size` (75–150%, default 100) separately and saves
+the eight status items only on drop. A tucked dock uses
 a five-second monotonic flash deadline before the configured leave delay.
 Backup and restore live in `src/backup.rs`.
 

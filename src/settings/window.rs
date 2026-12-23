@@ -100,6 +100,8 @@ enum Hit {
     Choice(&'static str, &'static str, &'static str),
     Language(&'static str),
     Slider(usize, RectF),
+    StatusSlot(usize),
+    ResetStatus,
     Panel(&'static str, bool),
     Theme(String),
     Unmute(String),
@@ -155,6 +157,7 @@ struct View {
     scroll: f32,
     /// Slider being dragged: (row index, track, value shown).
     drag: Option<(usize, RectF, f32)>,
+    status_drag: Option<(usize, usize)>,
     /// Whose steps "Your calendars" shows.
     provider: usize,
     /// What the last Paste link found wrong.
@@ -340,7 +343,7 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None },
+            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, status_drag: None, provider: 0, apps_said: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None },
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -371,7 +374,7 @@ impl Win {
                 self.finger = None;
                 self.view.ptr = Pointer { at: Some(at), down: true };
                 // A finger may be scrolling: its tap counts when it lifts.
-                if touch::from_finger() && !matches!(self.hit_at(at), Some(Hit::Slider(..))) {
+                if touch::from_finger() && !matches!(self.hit_at(at), Some(Hit::Slider(..) | Hit::StatusSlot(_))) {
                     self.finger = Some((at, at.1, false));
                     unsafe {
                         SetCapture(self.hwnd);
@@ -410,10 +413,39 @@ impl Win {
             // Taken away (Alt+Tab, a dialog): no button-up follows.
             WM_CAPTURECHANGED => {
                 self.finger = None;
+                if self.view.status_drag.take().is_some() {
+                    self.view.ptr = Pointer::default();
+                    self.redraw();
+                }
                 if self.view.drag.is_some() {
                     self.on_drag_end();
                 }
             }
+            WM_MOUSEMOVE if self.view.status_drag.is_some() => {
+                let at = self.dip(lparam);
+                if let Some((from, previous)) = self.view.status_drag {
+                    let to = self.status_slot(at).unwrap_or(from);
+                    if to != previous {
+                        self.view.ptr.at = Some(at);
+                        self.view.status_drag = Some((from, to));
+                        self.redraw();
+                    }
+                }
+            }
+            WM_LBUTTONUP if self.view.status_drag.is_some() => {
+                let at = self.dip(lparam);
+                let moved = self.view.status_drag.take();
+                let target = self.status_slot(at);
+                unsafe { let _ = ReleaseCapture(); }
+                self.view.ptr = Pointer { at: Some(at), down: false };
+                if let (Some((from, _)), Some(to)) = (moved, target) && from != to {
+                    let order = status_items(&self.view.cfg, Some((from, to)));
+                    let names = order.map(|item| status_info(item).0.to_owned());
+                    self.write("taskbar", "status_order", &toml_array(&names));
+                }
+                self.redraw();
+            }
+            WM_MOUSEWHEEL if self.view.status_drag.is_some() => {}
             WM_MOUSEMOVE if self.view.drag.is_some() => self.on_drag(self.dip(lparam).0),
             WM_LBUTTONUP if self.view.drag.is_some() => self.on_drag_end(),
             WM_MOUSEMOVE => self.on_hover(self.dip(lparam), wparam.0 & MK_LBUTTON != 0),
@@ -564,6 +596,13 @@ impl Win {
         self.hits.iter().rev().find(|(r, _)| x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h).map(|(_, h)| h.clone())
     }
 
+    fn status_slot(&self, at: (f32, f32)) -> Option<usize> {
+        self.hits.iter().find_map(|(rect, hit)| match hit {
+            Hit::StatusSlot(index) if rect.inset(-3.0).contains(at.0, at.1) => Some(*index),
+            _ => None,
+        })
+    }
+
     fn on_down(&mut self, (x, y): (f32, f32)) {
         let Some(hit) = self.hit_at((x, y)) else {
             return;
@@ -624,6 +663,11 @@ impl Win {
             Hit::Support => shell_open(crate::update::SPONSOR),
             Hit::CheckUpdate => crate::update::check_now(),
             Hit::InstallUpdate => crate::update::ask_install(),
+            Hit::StatusSlot(index) => {
+                self.view.status_drag = Some((index, index));
+                unsafe { SetCapture(self.hwnd); }
+            }
+            Hit::ResetStatus => self.write("taskbar", "status_order", "[]"),
             Hit::Slider(i, track) => {
                 unsafe {
                     SetCapture(self.hwnd);
@@ -911,6 +955,7 @@ impl View {
                 hits.extend(segs.into_iter().zip(options.iter()).map(|(s, (v, _))| (s, Hit::Choice(table, key, v))));
             }
             Control::Slider { .. } => self.draw_slider(p, right, cy, i, row, hits),
+            Control::StatusOrder => self.draw_status_order(p, r, hits),
             Control::Themes => self.draw_themes(p, r, hits),
             Control::Muted => {
                 let hint = tr("None. Use the bell-off button on a notification to mute its app.");
@@ -942,6 +987,31 @@ impl View {
     }
 
     /// The row's name, and what it does under it; a block's sit at its top.
+    fn draw_status_order(&self, painter: &mut Painter, card: RectF, hits: &mut Vec<(RectF, Hit)>) {
+        let accent = self.cfg.active_theme().accent;
+        let reset = RectF { x: card.x + card.w - INSET - 32.0, y: card.y + 10.0, w: 32.0, h: 32.0 };
+        painter.round_rect(reset, R_CONTROL, lit(0x10, self.ptr.look(reset)));
+        painter.icon('\u{E777}', reset, 15.0, WHITE);
+        hits.push((reset, Hit::ResetStatus));
+        for (index, item) in status_items(&self.cfg, self.status_drag).into_iter().enumerate() {
+            let slot = status_rect(card, index);
+            let moving = self.status_drag.is_some_and(|(_, to)| to == index);
+            let fill = if moving { Rgba(accent.0, accent.1, accent.2, 58) } else { lit(0x10, self.ptr.look(slot)) };
+            painter.round_rect(slot, R_CONTROL, fill);
+            painter.round_rect_stroke(slot, R_CONTROL, 1.0, if moving { accent } else { faint(24) });
+            let (_, label, glyph) = status_info(item);
+            painter.icon(glyph, RectF { y: slot.y + 5.0, h: 21.0, ..slot }, 16.0, if moving { accent } else { WHITE });
+            let style = TextStyle { size: 12.0, align: Align::Center, color: faint(225), ellipsis: true, ..TextStyle::default() };
+            painter.text(tr(label), RectF { x: slot.x + 4.0, y: slot.y + 27.0, w: slot.w - 8.0, h: 18.0 }, &style);
+            for row in 0..3 {
+                for column in 0..2 {
+                    painter.circle(slot.x + 9.0 + column as f32 * 4.0, slot.y + 11.0 + row as f32 * 4.0, 1.0, faint(130));
+                }
+            }
+            hits.push((slot, Hit::StatusSlot(index)));
+        }
+    }
+
     fn draw_label(&self, p: &mut Painter, r: RectF, row: &Row) {
         let room = self.control_w(p, row);
         let w = r.w - 2.0 * INSET - if room > 0.0 { room + 16.0 } else { 0.0 };
@@ -1140,6 +1210,34 @@ fn themes_in_row(w: f32) -> usize {
     ((w - 2.0 * INSET + SWATCH_GAP) / (SWATCH_W + SWATCH_GAP)).max(1.0) as usize
 }
 
+fn status_info(item: config::StatusItem) -> (&'static str, &'static str, char) {
+    use config::StatusItem::*;
+    match item {
+        Tray => ("tray", k!("Tray icons"), '\u{E70E}'),
+        Mic => ("mic", k!("Microphone"), '\u{E720}'),
+        Language => ("language", k!("Language"), '\u{E765}'),
+        Network => ("network", k!("Network"), '\u{E701}'),
+        Sound => ("sound", k!("Sound"), '\u{E995}'),
+        Quick => ("quick", k!("Quick settings"), '\u{E9E9}'),
+        Battery => ("battery", k!("Battery"), '\u{E83F}'),
+        Clock => ("clock", k!("Clock"), '\u{E823}'),
+    }
+}
+
+fn status_items(cfg: &Config, drag: Option<(usize, usize)>) -> [config::StatusItem; 8] {
+    let mut items = config::resolved_status_order(&cfg.taskbar.status_order);
+    if let Some((from, to)) = drag {
+        if from < to { items[from..=to].rotate_left(1); }
+        if from > to { items[to..=from].rotate_right(1); }
+    }
+    items
+}
+
+fn status_rect(card: RectF, index: usize) -> RectF {
+    let width = (card.w - 2.0 * INSET - 18.0) / 4.0;
+    RectF { x: card.x + INSET + (index % 4) as f32 * (width + 6.0), y: card.y + 60.0 + (index / 4) as f32 * 56.0, w: width, h: 50.0 }
+}
+
 fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
     match r.control {
         Control::Themes => 66.0 + cfg.themes.len().div_ceil(themes_in_row(w)) as f32 * SWATCH_STEP,
@@ -1147,6 +1245,7 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
         Control::AiAdd => apps::add_height(cfg, w),
         Control::Player => apps::player_height(cfg, w),
         Control::Muted | Control::Skipped => 100.0,
+        Control::StatusOrder => 182.0,
         Control::DataFolder => 150.0,
         Control::Backup => if backup_words(&backup::state()).is_some() { 134.0 } else { 108.0 },
         Control::Updates => 112.0,
@@ -1311,7 +1410,7 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, ptr, size: (W, H), flip: None };
+        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, status_drag: None, provider: 0, apps_said: None, ptr, size: (W, H), flip: None };
         v.clamp_scroll();
         v
     }
@@ -1358,6 +1457,48 @@ mod tests {
         let hits = drawn("settings-general", &view("General", Pointer::default()));
         let (r, _) = hits.iter().find(|(_, h)| matches!(h, Hit::Toggle("general", "start_with_windows", _))).expect("switch row");
         assert!(r.w > W - SIDEBAR_W - 2.0 * PAD - 1.0 && r.h >= ROW_H, "{r:?}");
+    }
+
+    #[test]
+    fn status_drag_moves_in_both_directions_and_round_trips() {
+        let mut cfg = Config::default();
+        let original = status_items(&cfg, None);
+        for from in 0..8 {
+            for to in 0..8 {
+                let order = status_items(&cfg, Some((from, to)));
+                assert_eq!(order[to], original[from]);
+                let names = order.map(|item| status_info(item).0.to_owned());
+                let text = super::super::edit::set_value("[taskbar]\nicons = 200\nstatus_size = 85", "taskbar", "status_order", &toml_array(&names));
+                let saved = config::parse(&text).unwrap();
+                assert_eq!(status_items(&saved, None), order);
+                assert_eq!(status_items(&saved, Some((to, from))), original);
+                assert_eq!((saved.taskbar.status_percent(), saved.taskbar.icon_scale()), (85.0, 2.0));
+            }
+        }
+        cfg.taskbar.status_order = vec![config::StatusItem::Clock, config::StatusItem::Clock];
+        assert_eq!(status_items(&cfg, Some((0, 7))), original);
+    }
+
+    #[test]
+    #[ignore = "offscreen status controls in Chinese"]
+    fn picture_status_controls() {
+        use crate::i18n::{Lang, set};
+        set(Lang::ZhCn);
+        let mut view = view("Taskbar", Pointer::default());
+        let rows = &view.pages[view.page].rows;
+        let index = rows.iter().position(|row| matches!(row.control, Control::StatusOrder)).unwrap();
+        let (offsets, _) = stack(&view.row_heights(), &cards(rows));
+        view.scroll = (offsets[index] - 140.0).max(0.0);
+        view.clamp_scroll();
+        for (name, width, drag) in [("status-zh", W, None), ("status-drag", MIN_W, Some((7, 0)))] {
+            view.size.0 = width;
+            view.status_drag = drag;
+            let hits = drawn(name, &view);
+            assert_eq!(hits.iter().filter(|(_, hit)| matches!(hit, Hit::StatusSlot(_))).count(), 8);
+            assert!(hits.iter().any(|(_, hit)| matches!(hit, Hit::ResetStatus)));
+            assert!(hits.iter().all(|(rect, _)| rect.x >= 0.0 && rect.x + rect.w <= width));
+        }
+        set(Lang::En);
     }
 
     #[test]

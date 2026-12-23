@@ -738,3 +738,8 @@ This replaces your settings, notes, tasks and reminders.	Thao tác này thay th�
 The backup couldn't be saved.	Không thể lưu bản sao lưu.
 This is no PixelPerch backup, or it is damaged.	Đây không phải bản sao lưu của PixelPerch, hoặc tệp đã hỏng.
 The backup couldn't be restored. Nothing was changed.	Không thể khôi phục bản sao lưu. Chưa có gì thay đổi.
+Battery	Pin
+Drag items to reorder them	Kéo các mục để sắp xếp lại
+Network	Mạng
+Status area order	Thứ tự khu vực trạng thái
+Status icon size	Cỡ biểu tượng trạng thái

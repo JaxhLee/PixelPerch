@@ -418,7 +418,7 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
             if !h.cfg.zoom { b.lens = lens::Lens::default(); }
             b.lens.growth = h.cfg.zoom_growth();
             b.lens.gap = h.cfg.app_spacing_dip();
-            b.set_status_order(&h.cfg.status_order);
+            b.set_status(&h.cfg);
         }
         if pins_changed {
             h.load_pins();

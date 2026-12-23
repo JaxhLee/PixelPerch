@@ -204,6 +204,10 @@ desktop with a cable, is grey and comes last.
 
 ## The dock
 
+In **Settings → Taskbar**, drag status items into place, reading across
+each row. The reset arrow restores the default order. Disabled items keep
+their place for when they are enabled again.
+
 In `data/config.toml`, use `status_order` in the existing `[taskbar]`
 section to arrange the status area. The first occurrence of each item
 wins. Omitted items follow in their usual order.
@@ -212,8 +216,9 @@ wins. Omitted items follow in their usual order.
 status_order = ["tray", "mic", "language", "network", "sound", "quick", "battery", "clock"]
 ```
 
-Status controls follow the resting icon size up to 150%, within the space
-available for the clock. App spacing and hover zoom do not enlarge them.
+**Status icon size** (`status_size`) ranges from 75% to 150% and defaults
+to 100%, independently of app icons. Thin docks limit the size to fit
+the two-line clock.
 A flashing window can reveal a tucked dock for five seconds. Fullscreen
 apps keep their screen clear.
 

@@ -688,6 +688,7 @@ pub struct TaskbarCfg {
     pub tray_order: Vec<String>,
     /// Items after the divider, before the Show desktop strip (#70).
     pub status_order: Vec<StatusItem>,
+    pub status_size: f32,
 }
 
 impl Default for TaskbarCfg {
@@ -736,6 +737,7 @@ impl Default for TaskbarCfg {
             windows_pins: None,
             tray_order: Vec::new(),
             status_order: Vec::new(),
+            status_size: 100.0,
         }
     }
 }
@@ -760,6 +762,10 @@ impl TaskbarCfg {
     pub fn hide_delay(&self) -> u32 { self.hide_delay_ms.min(2000) }
 
     pub fn hide_duration(&self) -> u32 { self.hide_ms.min(1000) }
+
+    pub fn status_percent(&self) -> f32 {
+        self.status_size.clamp(75.0, 150.0)
+    }
 
     pub fn app_spacing_dip(&self) -> f32 {
         self.app_spacing.clamp(4.0, 32.0)
@@ -1060,6 +1066,16 @@ mod tests {
         let t = Config::default().taskbar;
         assert!(!t.enabled && !t.preview);
         assert_eq!((t.monitors, t.edge, t.height, t.pinned.clone()), (BarMonitors::All, BarEdge::Auto, 48.0, None));
+    }
+
+    #[test]
+    fn existing_docks_get_normal_status_icons_regardless_of_app_size() {
+        let old = parse("[taskbar]\nicons = 200").unwrap().taskbar;
+        assert_eq!((old.icon_scale(), old.status_percent()), (2.0, 100.0));
+        for (value, expected) in [(30, 75.0), (85, 85.0), (200, 150.0)] {
+            let cfg = parse(&format!("[taskbar]\nstatus_size = {value}")).unwrap();
+            assert_eq!(cfg.taskbar.status_percent(), expected);
+        }
     }
 
     #[test]

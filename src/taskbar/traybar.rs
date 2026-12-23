@@ -144,9 +144,8 @@ impl Host {
         view.bitmaps.retain(|(id, h, _), _| live.contains(&(*id, *h)));
     }
 
-    fn tray_bitmap(&mut self, icon: &Icon, scale: f32) -> Option<ID2D1Bitmap1> {
+    fn tray_bitmap(&mut self, icon: &Icon, px: i32) -> Option<ID2D1Bitmap1> {
         let h = icon.icon.as_ref()?.handle();
-        let px = icons::native_icon_px(TRAY_ICON, scale);
         let key = (icon.id, h.0 as isize, px);
         if let Some(b) = self.tray_view.bitmaps.get(&key) {
             return b.clone();
@@ -183,8 +182,8 @@ impl Host {
         }
         let scale = self.bars[i].monitor.scale;
         let shown = self.tray_view.shown.clone();
-        let scale = scale * self.bars[i].status_scale();
-        let cells = shown.iter().map(|ic| self.tray_bitmap(ic, scale)).collect();
+        let px = icons::dock_icon_px(TRAY_ICON * self.bars[i].status_scale(), scale);
+        let cells = shown.iter().map(|ic| self.tray_bitmap(ic, px)).collect();
         let open = self.flyout.as_ref().is_some_and(|f| f.flyout.kind == FlyoutKind::TrayOverflow && f.bar == i);
         (cells, (!self.tray_view.more.is_empty()).then_some(open))
     }
@@ -296,7 +295,7 @@ impl Host {
 
     fn draw_overflow(&mut self, f: &OpenFlyout) {
         let scale = f.flyout.scale();
-        let pictures: Vec<Option<ID2D1Bitmap1>> = f.tray.iter().map(|ic| self.tray_bitmap(ic, scale)).collect();
+        let pictures: Vec<Option<ID2D1Bitmap1>> = f.tray.iter().map(|ic| self.tray_bitmap(ic, icons::native_icon_px(TRAY_ICON, scale))).collect();
         let cells = flyout::overflow_cells(f.tray.len());
         let res = f.flyout.draw(&self.dev, &self.text, &self.theme, |p| {
             for (c, bmp) in cells.iter().zip(&pictures) {

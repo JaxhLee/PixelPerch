@@ -738,3 +738,8 @@ This replaces your settings, notes, tasks and reminders.	Das ersetzt deine Einst
 The backup couldn't be saved.	Die Sicherung konnte nicht gespeichert werden.
 This is no PixelPerch backup, or it is damaged.	Das ist keine PixelPerch-Sicherung, oder sie ist beschädigt.
 The backup couldn't be restored. Nothing was changed.	Die Sicherung konnte nicht wiederhergestellt werden. Nichts wurde geändert.
+Battery	Akku
+Drag items to reorder them	Zum Sortieren ziehen
+Network	Netzwerk
+Status area order	Reihenfolge im Statusbereich
+Status icon size	Symbolgröße im Statusbereich

@@ -738,3 +738,8 @@ This replaces your settings, notes, tasks and reminders.	这会替换你的设�
 The backup couldn't be saved.	无法保存备份。
 This is no PixelPerch backup, or it is damaged.	这不是 PixelPerch 备份，或者文件已损坏。
 The backup couldn't be restored. Nothing was changed.	无法恢复备份。没有任何更改。
+Battery	电池
+Drag items to reorder them	拖动下方项目调整顺序
+Network	网络
+Status area order	状态区排序
+Status icon size	状态区大小

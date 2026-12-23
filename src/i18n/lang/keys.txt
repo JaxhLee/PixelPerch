@@ -40,6 +40,7 @@ Automatic
 Background
 Backup
 Badge style
+Battery
 Battery opens
 Behaviour
 Black
@@ -131,6 +132,7 @@ Disconnected
 Display
 Down and up beside the icon, every second
 Drag all
+Drag items to reorder them
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
 Drive {}
 Drives
@@ -300,6 +302,7 @@ Nature
 Nearby sharing
 Needs Office or LibreOffice (free)
 Needs a password: opening Windows' Wi-Fi list
+Network
 Network and internet
 Network on the dock
 Network speed always shown
@@ -509,6 +512,8 @@ Start settings
 Start with Windows
 Startup apps
 Startup, updates and where the island shows
+Status area order
+Status icon size
 Sticky keys
 Sticky keys aren't available
 Stopped; the rest wasn't converted

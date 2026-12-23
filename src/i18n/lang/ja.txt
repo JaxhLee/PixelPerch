@@ -738,3 +738,8 @@ This replaces your settings, notes, tasks and reminders.	現在の設定、メ�
 The backup couldn't be saved.	バックアップを保存できませんでした。
 This is no PixelPerch backup, or it is damaged.	PixelPerch のバックアップではないか、壊れています。
 The backup couldn't be restored. Nothing was changed.	バックアップを復元できませんでした。何も変更されていません。
+Battery	バッテリー
+Drag items to reorder them	ドラッグして並び替え
+Network	ネットワーク
+Status area order	ステータス領域の並び順
+Status icon size	ステータスアイコンのサイズ

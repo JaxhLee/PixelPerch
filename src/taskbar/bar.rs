@@ -335,6 +335,7 @@ pub struct Bar {
     /// Along the screen's whole edge rather than fitted to its contents.
     pub full: bool,
     status_order: [StatusItem; 8],
+    status_size: f32,
 }
 
 fn register_class() {
@@ -514,6 +515,7 @@ impl Bar {
             hang,
             full,
             status_order: resolved_status_order(&cfg.status_order),
+            status_size: cfg.status_percent() / 100.0,
         };
         bar.place(dev)?;
         drop::accept(hwnd);
@@ -783,11 +785,12 @@ impl Bar {
     }
 
     pub(super) fn status_scale(&self) -> f32 {
-        status_scale(self.icons, self.thick + rest_swell())
+        status_scale(self.status_size, self.thick + rest_swell())
     }
 
-    pub fn set_status_order(&mut self, order: &[StatusItem]) {
-        self.status_order = resolved_status_order(order);
+    pub fn set_status(&mut self, cfg: &TaskbarCfg) {
+        self.status_order = resolved_status_order(&cfg.status_order);
+        self.status_size = cfg.status_percent() / 100.0;
     }
 
     pub fn draw(&mut self, dev: &RenderDevice, text: &TextCache, theme: &Theme, scene: BarScene) {
@@ -906,7 +909,7 @@ impl Bar {
             w: dock.width() as f32 / s - 2.0 * dx,
             h: dock.height() as f32 / s - 2.0 * dy,
         };
-        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, hovered: self.zoom_hit, hover_radius: self.hover_radius, zoom_enabled: self.zoom_enabled, radius: self.radius_dip() };
+        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, status: self.status_scale(), hovered: self.zoom_hit, hover_radius: self.hover_radius, zoom_enabled: self.zoom_enabled, radius: self.radius_dip() };
         let res = draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, s, |p| paint(p, &self.parts, body, scene, &look));
         if let Err(e) = res {
             log::debug(&format!("taskbar draw failed: {e}"));
@@ -1092,6 +1095,7 @@ struct Look<'a> {
     icons: f32,
     hover_radius: f32,
     zoom_enabled: bool,
+    status: f32,
     hovered: Option<BarHit>,
     /// Its corners (DIP): square while it lies flat.
     radius: f32,
@@ -1188,8 +1192,8 @@ fn icon_slot(cell: RectF, zoom: f32, scale: f32) -> RectF {
     cell.centred_pixels(px, px, scale)
 }
 
-fn status_scale(icons: f32, thickness: f32) -> f32 {
-    icons.min(1.5).min((thickness - 2.0 * HIGHLIGHT_EDGE) / (2.0 * LINE_H)).max(1.0)
+fn status_scale(requested: f32, thickness: f32) -> f32 {
+    requested.clamp(0.75, 1.5).min((thickness - 2.0 * HIGHLIGHT_EDGE) / (2.0 * LINE_H))
 }
 
 fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look: &Look) {
@@ -1220,13 +1224,13 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     if d.w > 0.0 && d.h > 0.0 {
         p.round_rect(line, 0.5, faint);
     }
-    let scale = status_scale(look.icons, if side.is_vertical() { body.w } else { body.h });
+    let scale = look.status;
     if let (Some(cell), Some(open)) = (parts.chevron, scene.chevron) {
         p.icon(chevron_glyph(side, open), cell, CHEVRON * scale, theme.text);
     }
     for (cell, bmp) in parts.tray.iter().zip(&scene.tray) {
         if let Some(bmp) = bmp {
-            let px = (TRAY_ICON * scale / look.hair).round() as u32;
+            let px = super::icons::dock_icon_px(TRAY_ICON * scale, 1.0 / look.hair) as u32;
             p.scaled_image(bmp, cell.centred_pixels(px, px, 1.0 / look.hair));
         }
     }
@@ -1645,6 +1649,17 @@ mod tests {
         // A level the glyph can't show doesn't count as a change.
         assert_eq!(Sound::of(0.50, false), Sound::of(0.52, false));
         assert_ne!(Sound::of(0.50, false), Sound::of(0.50, true));
+    }
+
+    #[test]
+    fn status_icons_use_the_requested_scale_with_room_for_both_clock_lines() {
+        for scale in [0.75, 1.0, 1.25, 1.5] {
+            assert_eq!(status_scale(scale, 62.0), scale);
+            assert!(status_scale(scale, 42.0) * LINE_H * 2.0 <= 34.0);
+        }
+        for (dpi, pixels) in [(1.0, 16), (1.25, 20), (1.5, 24), (2.0, 32)] {
+            assert_eq!(super::super::icons::dock_icon_px(TRAY_ICON, dpi), pixels);
+        }
     }
 
     #[test]
@@ -2134,7 +2149,7 @@ mod tests {
                 desktop: true,
                 desktop_line: true,
             };
-            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, hover_radius: 4.0, zoom_enabled: true, hovered: None, radius: DOCK_RADIUS };
+            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, hover_radius: 4.0, status: 1.0, zoom_enabled: true, hovered: None, radius: DOCK_RADIUS };
             paint(p, &parts, RectF { x: 0.0, y: h - thick, w, h: thick }, &scene, &look);
         });
     }
@@ -2174,7 +2189,7 @@ mod tests {
                 p.round_rect(RectF { x: 30.0, y: offset, w: 480.0, h: 76.0 }, 12.0, Rgba(245, 246, 249, 255));
                 let mut parts = layout_dock(76.0, 516.0, false, Contents { no_start: true, tasks: 9, ..Contents::default() }, w).moved(30.0, offset);
                 magnify(&mut parts, Side::Bottom, icons, lens);
-                let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 1.0 / scale, icons, hover_radius: 4.0, zoom_enabled: true, hovered: wave_target(&hits_of(&parts), Side::Bottom, lens), radius: DOCK_RADIUS };
+                let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 1.0 / scale, icons, hover_radius: 4.0, status: 1.0, zoom_enabled: true, hovered: wave_target(&hits_of(&parts), Side::Bottom, lens), radius: DOCK_RADIUS };
                 for (i, (cell, app)) in parts.tasks.into_iter().zip(&apps).enumerate() {
                     task(p, cell, i, app, accent, &look);
                 }
