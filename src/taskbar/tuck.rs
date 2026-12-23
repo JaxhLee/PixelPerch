@@ -277,6 +277,17 @@ impl Host {
         self.apply_hiding(i, next);
     }
 
+    pub(super) fn show_flash(&mut self, window: isize) {
+        if self.tasks.active() == Some(window) || monitors::game_holds_screen() { return; }
+        let now = super::buttons::now_ms();
+        for index in 0..self.bars.len() {
+            let hiding = self.bars[index].hiding;
+            if hiding.place() == Place::Tucked && self.bar_groups(index).iter().any(|group| group.windows.contains(&window)) {
+                self.apply_hiding(index, hiding.flash(now));
+            }
+        }
+    }
+
     pub(super) fn on_away_timer(&mut self, i: usize) {
         let hiding = self.bars[i].hiding;
         if !hiding.watching() { return; }

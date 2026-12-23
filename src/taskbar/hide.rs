@@ -78,6 +78,7 @@ pub struct Hiding {
     called: bool,
     /// First unoccupied instant, in monotonic milliseconds.
     away_since: Option<u64>,
+    flash_until: Option<u64>,
     /// Start or Search is open: the dock is out with it, as Windows' own
     /// taskbar is, even over a game.
     panel: bool,
@@ -108,7 +109,7 @@ impl Hiding {
         if cover == self.cover {
             return self;
         }
-        Hiding { cover, called: cover == Cover::Window && busy, away_since: None, ..self }
+        Hiding { cover, called: cover == Cover::Window && busy, away_since: None, flash_until: None, ..self }
     }
 
     /// Start or Search opened or closed. Closing it with the pointer on the
@@ -118,7 +119,7 @@ impl Hiding {
             return self;
         }
         let called = if open { self.called } else { self.cover == Cover::Window && busy };
-        Hiding { panel: open, called, away_since: None, ..self }
+        Hiding { panel: open, called, away_since: None, flash_until: None, ..self }
     }
 
     /// The pointer pushed against the edge.
@@ -130,9 +131,20 @@ impl Hiding {
         self.away_since = None;
     }
 
+    pub fn flash(self, now: u64) -> Hiding {
+        if self.place() != Place::Tucked { return self; }
+        Hiding { flash_until: Some(now.saturating_add(5000)), ..self.call() }
+    }
+
     /// A timer already queued when the pointer came back must not hide
     /// the dock early. Measure elapsed time from the most recent exit.
     pub fn look(mut self, busy: bool, now: u64, delay: u32) -> (Self, Option<u32>) {
+        if let Some(until) = self.flash_until {
+            if !busy && now < until {
+                return (self, Some((until - now).min(250) as u32));
+            }
+            self.flash_until = None;
+        }
         if !self.watching() || busy {
             self.cancel_hide();
             return (self, None);
@@ -311,6 +323,21 @@ mod tests {
         assert_eq!(keep_open_strip(right, SCREEN, 2, Side::Right), RectI { left: 1912, right: 1920, ..right });
         assert_eq!(keep_open_strip(top, SCREEN, 2, Side::Top), RectI { top: 0, bottom: 8, ..top });
         assert_eq!(keep_open_strip(DOCK, SCREEN, 2, Side::Left), strip_rect(DOCK, SCREEN, 2, Side::Left));
+    }
+
+    #[test]
+    fn flashing_respects_fullscreen_and_the_configured_leave_delay() {
+        let hidden = Hiding::default().set_cover(Cover::Window, false);
+        let shown = hidden.flash(100);
+        assert_eq!(shown.place(), Place::Out);
+        assert_eq!(shown.look(false, 5099, 0).0.place(), Place::Out);
+        assert_eq!(shown.look(false, 5100, 0).0.place(), Place::Tucked);
+        assert_eq!(shown.look(false, 5100, 120).1, Some(120));
+        let occupied = shown.look(true, 200, 0).0;
+        assert_eq!(occupied.look(false, 220, 0).0.place(), Place::Tucked);
+        assert_eq!(hidden.set_cover(Cover::Fullscreen, false).flash(300).place(), Place::Gone);
+        assert_eq!(shown.set_cover(Cover::Fullscreen, false).set_cover(Cover::Window, false), hidden);
+        assert_eq!(Hiding::default().flash(0), Hiding::default());
     }
 
     #[test]
